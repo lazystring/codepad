@@ -8,6 +8,64 @@
 
 (defn now [] (new java.util.Date))
 
+;; Each group's document is kept as a vector of lines, the same shape as
+;; Ace's own document, and every code delta is applied to it. A coder who
+;; joins gets one delta that inserts the whole document, instead of a
+;; replay of every edit the group has ever made.
+
+(defn- clamp [x lo hi] (max lo (min hi x)))
+
+(defn- clamp-point
+  "Converts an Ace point {row, column} to [row column] within doc."
+  [doc point]
+  (let [row (clamp (long (point "row")) 0 (dec (count doc)))]
+    [row (clamp (long (point "column")) 0 (count (doc row)))]))
+
+(defn apply-delta
+  "Applies an Ace delta {action, start, end, lines} to doc, a vector of lines."
+  [doc delta]
+  (let [[r1 c1] (clamp-point doc (delta "start"))
+        line (doc r1)]
+    (case (delta "action")
+      "insert"
+      (let [lines (mapv str (delta "lines"))
+            n (count lines)
+            before (subs line 0 c1)
+            after (subs line c1)]
+        (if (zero? n)
+          doc
+          (vec (concat (subvec doc 0 r1)
+                       (if (= n 1)
+                         [(str before (first lines) after)]
+                         (concat [(str before (first lines))]
+                                 (subvec lines 1 (dec n))
+                                 [(str (peek lines) after)]))
+                       (subvec doc (inc r1))))))
+      "remove"
+      (let [[r2 c2] (clamp-point doc (delta "end"))]
+        (if (or (< r2 r1) (and (= r2 r1) (< c2 c1)))
+          doc
+          (vec (concat (subvec doc 0 r1)
+                       [(str (subs line 0 c1) (subs (doc r2) c2))]
+                       (subvec doc (inc r2))))))
+      doc)))
+
+(defn- apply-delta-safely
+  "Like apply-delta, but leaves doc unchanged if the delta is malformed."
+  [doc delta]
+  (try (apply-delta doc delta)
+       (catch Exception e doc)))
+
+(defn snapshot-deltas
+  "The deltas that build doc in an empty editor."
+  [doc]
+  (if (= doc [""])
+    []
+    [{:action "insert"
+      :start {:row 0 :column 0}
+      :end {:row (dec (count doc)) :column (count (peek doc))}
+      :lines doc}]))
+
 (defn notify-join
   "Notifies a channel that a user has joined the same group"
   [codename codegroup channel]
@@ -84,7 +142,7 @@
   [codename channel codegroup]
   (if (first ((deref code-groups) codegroup))
           (swap! (first ((deref code-groups) codegroup)) assoc codename channel)
-          (swap! code-groups assoc codegroup [(atom {codename channel}) (atom [])])))
+          (swap! code-groups assoc codegroup [(atom {codename channel}) (atom [""])])))
 
 (defn send-heartbeat
   [channel]
@@ -118,7 +176,7 @@
                     (server/send! channel (json/write-str {:event "join_group_response"
                                                            :data {:status "ok"
                                                                   :users (get-codenames codegroup)
-                                                                  :deltas (deref (second ((deref code-groups) codegroup)))}}))
+                                                                  :deltas (snapshot-deltas (deref (second ((deref code-groups) codegroup))))}}))
                     (spit "event.log" (str (now) ": " channel " joined " codegroup " as " codename "\n") :append true)))))
 
 (defn handle-code-delta
@@ -126,7 +184,7 @@
   (let [codename (data "codename")
         codegroup (second ((deref channel-map) channel))
         delta (data "delta")]
-    (do (swap! (second ((deref code-groups) codegroup)) conj delta)
+    (do (swap! (second ((deref code-groups) codegroup)) apply-delta-safely delta)
         (notify-group codegroup #(notify-delta codename delta %))
         (acknowledge "delta" channel))))
 
