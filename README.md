@@ -95,6 +95,7 @@ the environment:
 | Variable | Default | Meaning |
 |---|---|---|
 | `PORT` | `8081` | Port to listen on |
+| `HOST` | `0.0.0.0` | Address to listen on; `127.0.0.1` behind a reverse proxy |
 | `STATIC_DIR` | the frontend inside the jar | Serve the frontend from this directory instead |
 
 Put it behind a reverse proxy that terminates TLS and forwards WebSocket

@@ -127,6 +127,16 @@
 
 ;; HTTP
 
+(deftest with-host-127-0-0-1-the-server-answers-there-and-refuses-other-addresses
+  (let [s (server/start {:port 0 :host "127.0.0.1"})
+        connect-to (fn [address]
+                     (try (with-open [_ (java.net.Socket. ^String address ^long (:port s))] :connected)
+                          (catch java.net.ConnectException _ :refused)))]
+    (try
+      (is (= :connected (connect-to "127.0.0.1")))
+      (is (= :refused (connect-to "127.0.0.2")) "reachable only when listening on every interface")
+      (finally (server/stop s)))))
+
 (deftest health-check-answers-ok
   (is (= {:status 200 :body "ok"} (select-keys (http-get "/health") [:status :body]))))
 
