@@ -22,6 +22,8 @@ var Codestream = function(address) {
          streaming = true;
       }
 
+      if (!callbacks.has(codemessage.event)) return;
+
       callbacks.get(codemessage.event).forEach(function (callback) {
          callback(codemessage.data);
       });
