@@ -165,7 +165,7 @@ test.describe('joining', () => {
     await page.goto(server.url);
     await page.getByLabel('Room', { exact: true }).fill(room);
     await expect(page.getByRole('button', { name: 'Join room' })).toBeVisible();
-    await expect(page.locator('#room-hint')).toHaveText('1 person here now.');
+    await expect(page.locator('#room-hint')).toHaveText('1 here');
   });
 
   test('a name already used in the room is refused with a message on the name field', async ({ browser, server }) => {
@@ -178,7 +178,7 @@ test.describe('joining', () => {
     await page.getByLabel('Your name').fill('ann');
     await page.getByRole('button', { name: 'Join room' }).click();
 
-    await expect(page.locator('#name-hint')).toHaveText('Someone in this room already has that name.');
+    await expect(page.locator('#name-hint')).toHaveText('Name taken.');
     await expect(page.getByLabel('Your name')).toHaveAttribute('aria-invalid', 'true');
     await page.getByLabel('Your name').fill('ann2');
     await expect(page.getByRole('button', { name: 'Join room' })).toBeEnabled();
@@ -196,14 +196,15 @@ test.describe('joining', () => {
     await expect(bob.getByRole('button', { name: 'Join room' })).toBeVisible();
   });
 
-  test('the Invite button copies the invite link', async ({ browser, server }) => {
+  test('the invite button copies the invite link and says so', async ({ browser, server }) => {
     const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
     const page = await context.newPage();
     const room = roomName('copy');
     await joinAs(page, server, 'ann', room);
 
-    await page.getByRole('button', { name: 'Invite' }).click();
-    await expect(page.locator('#invite-button')).toHaveText('Link copied');
+    await page.getByRole('button', { name: 'Copy invite link' }).click();
+    await expect(page.getByRole('button', { name: 'Link copied' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Copy invite link' })).toBeVisible({ timeout: 5000 });
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     expect(new URL(copied).searchParams.get('room')).toBe(room);
   });

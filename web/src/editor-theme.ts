@@ -39,7 +39,7 @@ const chrome = EditorView.theme({
     borderRadius: '8px',
     boxShadow: 'var(--shadow)',
   },
-  '.cm-tooltip-autocomplete > ul > li[aria-selected]': { backgroundColor: 'var(--accent)', color: 'white' },
+  '.cm-tooltip-autocomplete > ul > li[aria-selected]': { backgroundColor: 'var(--accent)', color: 'var(--accent-text)' },
   '.cm-panels': { backgroundColor: 'var(--surface)', color: 'var(--text)' },
   // Other coders' names above their cursors (from y-codemirror.next).
   '.cm-ySelectionInfo': { fontFamily: 'var(--font-sans)', fontWeight: '600', borderRadius: '4px', padding: '1px 5px' },

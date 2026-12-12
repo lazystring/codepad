@@ -2,7 +2,7 @@
  * Light and dark themes. The page follows the system setting until the
  * user picks one with the toggle; that choice is remembered.
  *
- * index.html and about.html set data-theme before first paint with the same
+ * index.html sets data-theme before first paint with the same
  * rule (see the inline script there), so the page never flashes the wrong theme.
  */
 

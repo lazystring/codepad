@@ -142,9 +142,9 @@
             :cache-control "public, max-age=31536000, immutable"}
            (select-keys (http-get "/assets/app-1a2b.js") [:status :content-type :cache-control])))))
 
-(deftest an-extensionless-path-serves-the-html-page-of-that-name-so-old-about-links-work
-  (spit (io/file *static-dir* "about.html") "<h1>about</h1>")
-  (is (= {:status 200 :body "<h1>about</h1>"} (select-keys (http-get "/about") [:status :body]))))
+(deftest an-extensionless-path-serves-the-html-page-of-that-name
+  (spit (io/file *static-dir* "notes.html") "<h1>notes</h1>")
+  (is (= {:status 200 :body "<h1>notes</h1>"} (select-keys (http-get "/notes") [:status :body]))))
 
 (deftest missing-files-and-paths-outside-the-static-directory-are-404
   (spit (io/file (.getParentFile *static-dir*) "secret.txt") "do not serve")

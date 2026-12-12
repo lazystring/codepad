@@ -104,7 +104,7 @@ describe('join errors', () => {
     joinForm.showJoinError('name-taken');
 
     expect($('#name').getAttribute('aria-invalid')).toBe('true');
-    expect($('#name-hint').textContent).toBe('Someone in this room already has that name.');
+    expect($('#name-hint').textContent).toBe('Name taken.');
     expect($('#room').hasAttribute('aria-invalid')).toBe(false);
     expect(button().disabled).toBe(true);
 
@@ -121,7 +121,7 @@ describe('join errors', () => {
     joinForm.showJoinError('group-full');
     fill('name', 'bob');
     expect($('#room').getAttribute('aria-invalid')).toBe('true');
-    expect($('#room-hint').textContent).toBe('This room is full (16 people).');
+    expect($('#room-hint').textContent).toBe('Room full.');
   });
 });
 
@@ -146,11 +146,9 @@ describe('looking up the room', () => {
   test('a room with people in it changes the button to "Join room" and says how many are there', () => {
     connection.setStatus('open');
     fill('room', 'cs101');
-    connection.receive({ type: 'group-info', group: 'cs101', members: 1 });
-    expect(button().textContent).toBe('Join room');
-    expect($('#room-hint').textContent).toBe('1 person here now.');
     connection.receive({ type: 'group-info', group: 'cs101', members: 3 });
-    expect($('#room-hint').textContent).toBe('3 people here now.');
+    expect(button().textContent).toBe('Join room');
+    expect($('#room-hint').textContent).toBe('3 here');
   });
 
   test('an empty room keeps the button as "Create room" with no hint', () => {
@@ -170,14 +168,14 @@ describe('looking up the room', () => {
 });
 
 describe('server status', () => {
-  test('shows connecting, then how many people are coding, then retrying after a drop', () => {
+  test('shows connecting, then how many people are online, then offline after a drop', () => {
     const status = $('#status');
     connection.setStatus('connecting');
     expect([status.dataset.status, status.textContent]).toEqual(['connecting', 'Connecting…']);
     connection.setStatus('open');
     connection.receive({ type: 'pong', groups: 1, coders: 2 });
-    expect([status.dataset.status, status.textContent]).toEqual(['open', 'Online · 2 people coding now']);
+    expect([status.dataset.status, status.textContent]).toEqual(['open', '2 online']);
     connection.setStatus('closed');
-    expect([status.dataset.status, status.textContent]).toEqual(['closed', 'Offline · retrying…']);
+    expect([status.dataset.status, status.textContent]).toEqual(['closed', 'Offline']);
   });
 });

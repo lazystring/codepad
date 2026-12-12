@@ -2,9 +2,8 @@
 
 # Codepad
 
-A simple online tool for programming together. Pick a room, share the link,
-and everyone in it shares one editor and a chat in real time. No sign-up.
-Codepad is meant for teaching, learning, pair programming and interviews.
+A shared code editor with chat. Everyone in a room edits the same code in
+real time.
 
 - **Editor:** CodeMirror 6 with C/C++, Java, Python, JavaScript and Scheme
   highlighting, and Standard, Emacs or Vim keys.
@@ -12,10 +11,9 @@ Codepad is meant for teaching, learning, pair programming and interviews.
   everyone merge cleanly, even when people type at the same time. You can see
   where everyone else's cursor is.
 - **Rooms:** up to 16 people. A room lasts while anyone is in it. The home
-  page suggests a fresh room name; the address bar (or the Invite button)
+  page suggests a fresh room name; the address bar (or the link button)
   gives a link that opens the home page with the room filled in.
-- **Look:** a minimal interface with light and dark themes. It follows the
-  system setting until you pick one with the toggle in the top bar.
+- **Themes:** light and dark. Follows the system until you pick one.
 
 ## How it fits together
 

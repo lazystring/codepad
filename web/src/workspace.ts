@@ -37,6 +37,7 @@ export class Workspace {
   private ownName = '';
   private room = '';
   private unreadCount = 0;
+  private inviteTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     private readonly el: WorkspaceElements,
@@ -130,17 +131,25 @@ export class Workspace {
 
   private async copyInvite(): Promise<void> {
     const link = inviteUrl(location.href, this.room);
-    const label = this.el.invite.querySelector('span')!;
+    let result: string;
     try {
       await navigator.clipboard.writeText(link);
-      label.textContent = 'Link copied';
+      result = 'Link copied';
     } catch {
       // Clipboard access needs a secure context; show the link instead.
       this.chat.notice(`Invite link: ${link}`);
       this.setChatOpen(true);
-      label.textContent = 'Link in chat';
+      result = 'Link posted in chat';
     }
-    setTimeout(() => (label.textContent = 'Invite'), 2000);
+    this.setInviteLabel(result, true);
+    clearTimeout(this.inviteTimer);
+    this.inviteTimer = setTimeout(() => this.setInviteLabel('Copy invite link', false), 2000);
+  }
+
+  private setInviteLabel(label: string, done: boolean): void {
+    this.el.invite.setAttribute('aria-label', label);
+    this.el.invite.title = label;
+    this.el.invite.classList.toggle('done', done);
   }
 
   private get language() {

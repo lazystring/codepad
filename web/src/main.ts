@@ -90,7 +90,6 @@ connection.on('joined', ({ name, group }) => {
   ownName = name;
   joinForm.joined();
   element('home').hidden = true;
-  element('site-footer').hidden = true;
   void workspace.show(name, group);
 });
 

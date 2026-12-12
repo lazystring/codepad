@@ -24,7 +24,7 @@
 
 (defn- relative-path
   "The request path relative to the static root, or nil if it is unsafe.
-  An extensionless path means the .html page, so /about serves about.html."
+  An extensionless path means the .html page, so /notes serves notes.html."
   [uri]
   (let [path (cond
                (str/ends-with? uri "/") (str uri "index.html")

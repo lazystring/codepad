@@ -17,11 +17,11 @@ export const ROOM_LOOKUP_DELAY_MS = 300;
 const NAME_STORAGE_KEY = 'codepad.name';
 
 const JOIN_ERRORS: Record<JoinErrorReason, { field: 'room' | 'name'; text: string }> = {
-  'name-taken': { field: 'name', text: 'Someone in this room already has that name.' },
-  'invalid-name': { field: 'name', text: 'Enter a name of up to 24 characters.' },
-  'group-full': { field: 'room', text: 'This room is full (16 people).' },
-  'invalid-group': { field: 'room', text: 'Enter a room name of up to 24 characters.' },
-  'already-joined': { field: 'room', text: 'You are already in a room. Reload to join another.' },
+  'name-taken': { field: 'name', text: 'Name taken.' },
+  'invalid-name': { field: 'name', text: 'Up to 24 characters.' },
+  'group-full': { field: 'room', text: 'Room full.' },
+  'invalid-group': { field: 'room', text: 'Up to 24 characters.' },
+  'already-joined': { field: 'room', text: 'Already in a room. Reload to switch.' },
 };
 
 /** The form on the home page for creating or joining a room. */
@@ -60,12 +60,12 @@ export class JoinForm {
 
     connection.onStatus((status) => this.showStatus(status));
     connection.on('pong', ({ coders }) => {
-      this.setServerStatus('open', `Online · ${count(coders, 'person', 'people')} coding now`);
+      this.setServerStatus('open', `${coders} online`);
     });
     connection.on('group-info', ({ group, members }) => {
       if (group !== this.room) return; // an answer for something typed earlier
       el.button.textContent = members > 0 ? 'Join room' : 'Create room';
-      el.roomHint.textContent = members > 0 ? `${count(members, 'person', 'people')} here now.` : '';
+      el.roomHint.textContent = members > 0 ? `${members} here` : '';
     });
     this.update();
   }
@@ -127,7 +127,7 @@ export class JoinForm {
   private showStatus(status: ConnectionStatus): void {
     this.connected = status === 'open';
     if (status === 'connecting') this.setServerStatus(status, 'Connecting…');
-    if (status === 'closed') this.setServerStatus(status, 'Offline · retrying…');
+    if (status === 'closed') this.setServerStatus(status, 'Offline');
     if (status === 'open' && this.room) this.connection.send({ type: 'group-info', group: this.room });
     if (status !== 'open') this.waitingForReply = false;
     this.update();
@@ -142,8 +142,4 @@ export class JoinForm {
     const invalid = this.el.form.querySelector('[aria-invalid="true"]') !== null;
     this.el.button.disabled = !this.connected || !this.name || !this.room || invalid || this.waitingForReply;
   }
-}
-
-function count(n: number, singular: string, plural: string): string {
-  return `${n} ${n === 1 ? singular : plural}`;
 }
