@@ -1,17 +1,21 @@
-<img src="web/public/images/note-icon.png" align="right" width="15%"/>
+<img src="web/public/favicon.svg" align="right" width="64" alt=""/>
 
 # Codepad
 
-A simple online tool for programming together. Coders join a *code-group*
-under a *code-name*, then share one editor and a chat in real time. Codepad
-is meant for teaching, learning, pair programming and interviews.
+A simple online tool for programming together. Pick a room, share the link,
+and everyone in it shares one editor and a chat in real time. No sign-up.
+Codepad is meant for teaching, learning, pair programming and interviews.
 
 - **Editor:** CodeMirror 6 with C/C++, Java, Python, JavaScript and Scheme
   highlighting, and Standard, Emacs or Vim keys.
 - **Sync:** the code is a [Yjs](https://yjs.dev) CRDT, so edits from
   everyone merge cleanly, even when people type at the same time. You can see
-  where the other coders' cursors are.
-- **Groups:** up to 16 coders. A group lasts while anyone is in it.
+  where everyone else's cursor is.
+- **Rooms:** up to 16 people. A room lasts while anyone is in it. The home
+  page suggests a fresh room name; the address bar (or the Invite button)
+  gives a link that opens the home page with the room filled in.
+- **Look:** a minimal interface with light and dark themes. It follows the
+  system setting until you pick one with the toggle in the top bar.
 
 ## How it fits together
 
@@ -22,13 +26,14 @@ server/  Clojure server (http-kit)  ◄────────────┘ a
 ```
 
 The server never interprets edits. It numbers each Yjs update, relays it to
-the rest of the group in order, and keeps a log so that late joiners can
+the rest of the room in order, and keeps a log so that late joiners can
 rebuild the document. When a log passes 200 updates, a client is asked for a
-snapshot that replaces it. Groups exist only in memory. If the server
+snapshot that replaces it. Rooms exist only in memory. If the server
 restarts, clients reconnect and restore the code from their own copies.
 
 The message types are defined in `web/src/protocol.ts` and handled in
-`server/src/codepad/groups.clj`.
+`server/src/codepad/groups.clj`. (The protocol and server still call a room a
+*group*.)
 
 ## Requirements
 
@@ -54,15 +59,15 @@ npm run dev
 ```
 
 Open http://localhost:5173. The dev server forwards `/web-socket` to the
-Clojure server. To try collaboration, open a second window and join the same
-group under a different name.
+Clojure server. To try collaboration, open a second window and open the
+invite link and join under a different name.
 
 ## Tests
 
 | What | Where | Command |
 |---|---|---|
-| Server: protocol, group logic, HTTP and WebSocket | `server/test` | `clojure -X:test` |
-| Frontend: connection, sync, chat, join form | `web/test` | `npm test` |
+| Server: protocol, room logic, HTTP and WebSocket | `server/test` | `clojure -X:test` |
+| Frontend: connection, sync, chat, join form, theme, room names | `web/test` | `npm test` |
 | End to end: browsers against the real server | `web/e2e` | `npm run test:e2e` |
 
 `npm run typecheck` checks the TypeScript. The end-to-end tests build the
