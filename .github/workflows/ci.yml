@@ -89,3 +89,42 @@ jobs:
         with:
           name: pad-jar
           path: server/target/pad.jar
+
+  deploy:
+    name: Deploy to pad.lazystring.dev
+    needs: [server, web, e2e]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # One at a time, and never cancelled halfway.
+    concurrency: deploy
+    environment:
+      name: production
+      url: https://pad.lazystring.dev
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      # The jar the end-to-end job built and tested.
+      - uses: actions/download-artifact@v8
+        with:
+          name: pad-jar
+          path: server/target
+      - run: deploy/bundle.sh
+      # The server ties this key to deploy/server/receive.sh, so all it can
+      # do is hand in a release.
+      - name: Send to the server
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+        run: |
+          install -d -m 700 ~/.ssh
+          (umask 077; printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy_key)
+          echo 'lazystring.xyz ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKrDTZsd6XkvZEZErKlUlHDvUHsYqZSV8PRnH3fZ8n81' > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes \
+            pad-deploy@lazystring.xyz "$GITHUB_SHA" < deploy/build/pad.tar.gz
+      - name: Check the live site
+        run: test "$(curl -fsS -m 10 --retry 3 https://pad.lazystring.dev/health)" = ok
