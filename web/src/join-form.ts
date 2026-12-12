@@ -14,7 +14,7 @@ export interface JoinFormElements {
 /** How long to wait after typing a room name before asking who is in it. */
 export const ROOM_LOOKUP_DELAY_MS = 300;
 
-const NAME_STORAGE_KEY = 'codepad.name';
+const NAME_STORAGE_KEY = 'pad.name';
 
 const JOIN_ERRORS: Record<JoinErrorReason, { field: 'room' | 'name'; text: string }> = {
   'name-taken': { field: 'name', text: 'Name taken.' },

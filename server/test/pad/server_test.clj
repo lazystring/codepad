@@ -1,9 +1,9 @@
-(ns codepad.server-test
+(ns pad.server-test
   "Runs the real server on a free port and talks to it over HTTP and WebSocket."
   (:require [clojure.data.json :as json]
             [clojure.java.io :as io]
             [clojure.test :refer [deftest is testing use-fixtures]]
-            [codepad.server :as server])
+            [pad.server :as server])
   (:import (java.net URI)
            (java.net.http HttpClient HttpRequest HttpResponse$BodyHandlers WebSocket$Listener)
            (java.nio.file Files)
@@ -15,8 +15,8 @@
 
 (use-fixtures :each
   (fn [run-test]
-    (let [dir (.toFile (Files/createTempDirectory "codepad-static" (make-array FileAttribute 0)))]
-      (spit (io/file dir "index.html") "<h1>codepad</h1>")
+    (let [dir (.toFile (Files/createTempDirectory "pad-static" (make-array FileAttribute 0)))]
+      (spit (io/file dir "index.html") "<h1>pad</h1>")
       (.mkdirs (io/file dir "assets"))
       (spit (io/file dir "assets" "app-1a2b.js") "console.log(1)")
       (let [s (server/start {:port 0 :static-dir (str dir)})]
@@ -127,6 +127,16 @@
 
 ;; HTTP
 
+(deftest with-host-127-0-0-1-the-server-answers-there-and-refuses-other-addresses
+  (let [s (server/start {:port 0 :host "127.0.0.1"})
+        connect-to (fn [address]
+                     (try (with-open [_ (java.net.Socket. ^String address ^long (:port s))] :connected)
+                          (catch java.net.ConnectException _ :refused)))]
+    (try
+      (is (= :connected (connect-to "127.0.0.1")))
+      (is (= :refused (connect-to "127.0.0.2")) "reachable only when listening on every interface")
+      (finally (server/stop s)))))
+
 (deftest health-check-answers-ok
   (is (= {:status 200 :body "ok"} (select-keys (http-get "/health") [:status :body]))))
 
@@ -135,7 +145,7 @@
 
 (deftest static-files-are-served-with-their-content-type
   (testing "/ serves index.html, revalidated on every load"
-    (is (= {:status 200 :content-type "text/html; charset=utf-8" :cache-control "no-cache" :body "<h1>codepad</h1>"}
+    (is (= {:status 200 :content-type "text/html; charset=utf-8" :cache-control "no-cache" :body "<h1>pad</h1>"}
            (select-keys (http-get "/") [:status :content-type :cache-control :body]))))
   (testing "hashed assets are cached for a year"
     (is (= {:status 200 :content-type "text/javascript; charset=utf-8"

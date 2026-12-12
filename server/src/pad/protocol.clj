@@ -1,4 +1,4 @@
-(ns codepad.protocol
+(ns pad.protocol
   "Parses and validates messages from clients.
 
   Messages are JSON objects with a \"type\". Yjs document and awareness

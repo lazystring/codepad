@@ -1,4 +1,4 @@
-(ns codepad.static
+(ns pad.static
   "Serves the built frontend, from a directory or from public/ on the classpath."
   (:require [clojure.java.io :as io]
             [clojure.string :as str]))

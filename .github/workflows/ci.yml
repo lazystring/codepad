@@ -87,5 +87,5 @@ jobs:
         working-directory: server
       - uses: actions/upload-artifact@v7
         with:
-          name: codepad-jar
-          path: server/target/codepad.jar
+          name: pad-jar
+          path: server/target/pad.jar

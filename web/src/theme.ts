@@ -8,7 +8,7 @@
 
 export type Theme = 'light' | 'dark';
 
-export const THEME_STORAGE_KEY = 'codepad.theme';
+export const THEME_STORAGE_KEY = 'pad.theme';
 
 const listeners = new Set<(theme: Theme) => void>();
 

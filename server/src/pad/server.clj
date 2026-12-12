@@ -1,16 +1,16 @@
-(ns codepad.server
+(ns pad.server
   "HTTP and WebSocket server: /web-socket for coders, /health, and static files."
   (:require [clojure.data.json :as json]
-            [codepad.groups :as groups]
-            [codepad.protocol :as protocol]
-            [codepad.static :as static]
+            [pad.groups :as groups]
+            [pad.protocol :as protocol]
+            [pad.static :as static]
             [org.httpkit.server :as http]))
 
 (defn- log [& args]
   (println (str (java.time.Instant/now)) (apply str args)))
 
 (defn- transition!
-  "Applies a codepad.groups transition and sends its messages. Holding the
+  "Applies a pad.groups transition and sends its messages. Holding the
   lock while sending keeps every coder's messages in seq order."
   [{:keys [state lock]} f & args]
   (locking lock
@@ -47,15 +47,17 @@
       (static/serve (:static-dir server) request))))
 
 (defn start
-  "Starts the server. Options: :port (0 picks a free one) and :static-dir
-  (nil serves public/ from the classpath). Returns the server; its :port is
-  the port actually bound."
-  [{:keys [port static-dir] :or {port 8081}}]
+  "Starts the server. Options: :port (0 picks a free one), :host (the
+  address to listen on; every interface by default) and :static-dir (nil
+  serves public/ from the classpath). Returns the server; its :port is the
+  port actually bound."
+  [{:keys [port host static-dir] :or {port 8081 host "0.0.0.0"}}]
   (let [server {:state (atom groups/empty-state)
                 :lock (Object.)
                 :static-dir static-dir}
         http-server (http/run-server (handler server)
                                      {:port port
+                                      :ip host
                                       :max-ws (* 8 1024 1024)
                                       :legacy-return-value? false})]
     (assoc server :http http-server :port (http/server-port http-server))))

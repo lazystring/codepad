@@ -34,7 +34,7 @@ export interface WorkspaceElements {
   toastUndo: HTMLButtonElement;
 }
 
-const KEYMAP_STORAGE_KEY = 'codepad.keymap';
+const KEYMAP_STORAGE_KEY = 'pad.keymap';
 /** Avatars shown before the rest are summed up as "+N". */
 export const MAX_AVATARS = 5;
 /** How long the "Code cleared" message, with its Undo button, stays up. */
@@ -173,7 +173,7 @@ export class Workspace {
     this.room = room;
     this.collab.setUser({ name, ...colorFor(name) });
     this.el.roomTitle.textContent = room;
-    document.title = `${room} · codepad`;
+    document.title = `${room} · pad`;
     history.replaceState(null, '', inviteUrl(location.href, room));
     this.el.root.hidden = false;
     this.el.roomBar.hidden = false;

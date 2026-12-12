@@ -1,4 +1,4 @@
-(ns codepad.groups
+(ns pad.groups
   "Codegroups as pure state transitions.
 
   Every transition takes the server state and returns
@@ -10,7 +10,7 @@
   that coders who join later can rebuild the document. When the log grows
   past compact-threshold, the sender of the latest update is asked for a
   snapshot that replaces every logged update up to the seq it has seen."
-  (:require [codepad.protocol :as protocol]))
+  (:require [pad.protocol :as protocol]))
 
 (def max-members 16)
 (def compact-threshold 200)
@@ -94,7 +94,7 @@
     (result state)))
 
 (defn handle
-  "Handles a message that codepad.protocol/parse accepted."
+  "Handles a message that pad.protocol/parse accepted."
   [state channel {:keys [type] :as msg}]
   (let [member (get-in state [:channels channel])]
     (case type
