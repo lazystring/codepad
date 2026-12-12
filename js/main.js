@@ -50,7 +50,7 @@ function handleJoinGroupResponse(data) {
 };
 
 function htmlEncodeString(raw) {
-	return raw.replace(/[\u00A0-\u9999<>\&]/gim, function(str) {
+	return raw.replace(/[\u00A0-\u9999<>\&"'`]/gim, function(str) {
 		return '&#' + str.charCodeAt(0) + ';';
 	});
 }
