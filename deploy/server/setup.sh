@@ -1,28 +1,31 @@
 #!/usr/bin/env bash
-# One-time server setup for pad. Run on the server, as the user who will
-# deploy:
+# One-time server setup for pad. Run on the server, from a copy of this
+# folder that also holds deploy_key.pub, the public half of the key GitHub
+# Actions deploys with:
 #
 #   sudo bash setup.sh
 #
 # Safe to run again: it skips what is already there. It adds
 #   - a 1 GB swap file, if the server has no swap
-#   - a "pad" system user, and /opt/pad, owned by you
+#   - a "pad" user, which runs the app, and /opt/pad
+#   - a "pad-deploy" user for GitHub Actions. Its key can only hand in a
+#     release (receive.sh); it cannot log in, and its only sudo right is
+#     restarting pad
 #   - the pad.service systemd unit
-#   - permission for you to restart pad and read its log without a password
 #   - an nginx site with a Let's Encrypt certificate
 set -euo pipefail
 cd "$(dirname "$0")"
 
 DOMAIN=${DOMAIN:-pad.lazystring.dev}
-DEPLOY_USER=${SUDO_USER:-}
 
 fail() { echo "setup: $*" >&2; exit 1; }
 step() { echo "==> $*"; }
 
 # Check everything first, so a failure leaves the server untouched.
 [ "$(id -u)" = 0 ] || fail "run this with sudo"
-[ -n "$DEPLOY_USER" ] && [ "$DEPLOY_USER" != root ] || fail "run this with sudo from your own account, not as root"
-for tool in nginx certbot rsync curl visudo; do
+[ -f deploy_key.pub ] || fail "deploy_key.pub is missing next to this script; see the README"
+[ "$(wc -l <deploy_key.pub)" -le 1 ] && ssh-keygen -lf deploy_key.pub >/dev/null || fail "deploy_key.pub is not a single public key"
+for tool in nginx certbot curl flock visudo; do
   command -v "$tool" >/dev/null || fail "$tool is not installed"
 done
 address=$(getent ahostsv4 "$DOMAIN" | awk 'NR == 1 { print $1 }') || true
@@ -45,25 +48,29 @@ else
   grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >>/etc/fstab
 fi
 
-step "user and folders"
+step "users and folders"
 id pad >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin pad
-install -d -o "$DEPLOY_USER" -g "$DEPLOY_USER" -m 755 /opt/pad /opt/pad/releases
+# sshd needs a real shell to run receive.sh.
+id pad-deploy >/dev/null 2>&1 || useradd --system --no-create-home --home-dir /var/lib/pad-deploy --shell /bin/bash pad-deploy
+install -d -o pad-deploy -g pad-deploy -m 755 /opt/pad /opt/pad/releases
+
+step "deploy key"
+# All of this belongs to root, so a release cannot loosen its own limits.
+install -d -m 755 /usr/local/lib/pad /var/lib/pad-deploy /var/lib/pad-deploy/.ssh
+install -m 755 receive.sh /usr/local/lib/pad/receive.sh
+echo "restrict,command=\"/usr/local/lib/pad/receive.sh\" $(cat deploy_key.pub)" >/var/lib/pad-deploy/.ssh/authorized_keys
+chmod 644 /var/lib/pad-deploy/.ssh/authorized_keys
 
 step "pad.service"
 install -m 644 pad.service /etc/systemd/system/pad.service
 systemctl daemon-reload
 systemctl enable --quiet pad.service
 
-step "letting $DEPLOY_USER restart pad and read its log"
+step "letting pad-deploy restart pad"
 rules=$(mktemp)
 trap 'rm -f "$rules"' EXIT
-systemctl_path=$(command -v systemctl)
-journalctl_path=$(command -v journalctl)
-cat >"$rules" <<RULES
-$DEPLOY_USER ALL=(root) NOPASSWD: $systemctl_path restart pad.service
-$DEPLOY_USER ALL=(root) NOPASSWD: $journalctl_path -u pad.service -n 50 --no-pager
-RULES
-visudo -cqf "$rules" || fail "the sudo rules did not pass visudo; nothing installed"
+echo "pad-deploy ALL=(root) NOPASSWD: $(command -v systemctl) restart pad.service" >"$rules"
+visudo -cqf "$rules" || fail "the sudo rule did not pass visudo; not installed"
 install -m 440 "$rules" /etc/sudoers.d/pad
 
 site=/etc/nginx/sites-available/$DOMAIN
@@ -86,4 +93,4 @@ step "certificate"
 certbot --nginx --non-interactive --redirect --keep-until-expiring -d "$DOMAIN"
 
 echo
-echo "Done. Now run deploy/deploy.sh on your own machine."
+echo "Done. pad goes live with the next deploy from GitHub Actions."

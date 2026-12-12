@@ -104,30 +104,38 @@ upgrades. Pages served over HTTPS connect with `wss://` automatically.
 
 ## Deploying
 
-pad runs at https://pad.lazystring.dev, on a small server that also runs mail
-and other sites. systemd runs it on localhost, behind nginx. The server's own
-Java is too old, so each release brings a trimmed Java 21.
+Every push to `master` that passes CI goes live at
+https://pad.lazystring.dev. The `deploy` job sends the jar the end-to-end
+tests ran against, with a trimmed Java 21, to a small server that also runs
+other sites. There, systemd runs pad on localhost, behind nginx.
 
-```sh
-deploy/deploy.sh
-```
-
-This builds the current commit, uploads it to `/opt/pad/releases`, restarts
-pad and waits for `/health`. If the new release does not become healthy, the
-previous one is put back. The last three releases are kept. A restart
-disconnects everyone for a few seconds; open tabs reconnect and restore the
-code.
+If a new release does not answer `/health` within a minute, the server goes
+back to the previous one and the job fails. The last three releases are kept.
+To go back to a recent commit, re-run its `deploy` job in GitHub Actions. A
+deploy disconnects everyone for a few seconds; open tabs reconnect and
+restore the code.
 
 Setting up a server, once:
 
 1. Add a DNS A record for the domain, pointing to the server.
-2. Copy the setup files over and run the script; its header lists what it
+2. Make a key for GitHub Actions. This stores the private half as the
+   `DEPLOY_KEY` secret, puts the public half with the setup files, and
+   deletes the private file.
+
+   ```sh
+   ssh-keygen -q -t ed25519 -N '' -C pad-deploy -f deploy_key
+   gh secret set DEPLOY_KEY < deploy_key
+   mv deploy_key.pub deploy/server/ && rm deploy_key
+   ```
+
+3. Copy the setup files over and run the script; its header lists what it
    changes.
 
    ```sh
-   scp -r deploy/server chrome@lazystring.xyz:pad-setup
-   ssh -t chrome@lazystring.xyz sudo bash pad-setup/setup.sh
+   rsync -r deploy/server/ root@174.138.91.105:pad-setup/
+   ssh root@174.138.91.105 bash pad-setup/setup.sh
    ```
 
-For another server or domain, pass `DOMAIN=...` to `setup.sh` (after `sudo`)
-and set `PAD_TARGET` and `PAD_URL` for `deploy.sh`.
+`receive.sh`, `pad.service` and `pad.nginx` are installed by the script, not
+by a deploy: after changing one, repeat step 3. (An nginx site that is already
+there is left alone, because certbot has edited it.)
