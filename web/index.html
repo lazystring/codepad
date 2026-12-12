@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>codepad</title>
+    <meta name="description" content="A simple online tool for programming together." />
+    <meta property="og:description" content="A simple online tool for programming together." />
+    <meta property="og:image" content="/images/note-icon.png" />
+    <link rel="icon" href="/images/note-icon.png" />
+  </head>
+  <body>
+    <header class="site-header"><a href="/">codepad</a></header>
+
+    <main>
+      <section id="join" class="join">
+        <form id="join-form" class="join-form" novalidate>
+          <label for="group-input">Code-group</label>
+          <input id="group-input" type="text" placeholder="e.g. mock-interview" autocomplete="off" spellcheck="false" aria-describedby="group-hint" />
+          <p id="group-hint" class="hint" aria-live="polite"></p>
+
+          <label for="name-input">Code-name</label>
+          <input id="name-input" type="text" placeholder="e.g. code-master" autocomplete="nickname" spellcheck="false" aria-describedby="name-hint" />
+          <p id="name-hint" class="hint" aria-live="polite"></p>
+
+          <button id="join-button" type="submit" disabled>Create group</button>
+          <p id="server-status" class="server-status" aria-live="polite">Connecting to the server…</p>
+        </form>
+        <img class="example" src="/images/example-session.png" alt="Two coders editing the same code with a chat beside it" width="903" height="810" />
+      </section>
+
+      <section id="workspace" class="workspace" hidden>
+        <div class="workspace-header">
+          <h1 id="group-title"></h1>
+          <ul id="coder-list" class="coder-list" aria-label="Coders in this group"></ul>
+          <span id="connection-status" class="connection-status" role="status"></span>
+        </div>
+
+        <div class="panes">
+          <div class="code-pane">
+            <div class="toolbar">
+              <label>Language
+                <select id="language-select">
+                  <option>C/C++</option>
+                  <option>Java</option>
+                  <option>Python</option>
+                  <option>JavaScript</option>
+                  <option>Scheme</option>
+                  <option>Plain text</option>
+                </select>
+              </label>
+              <label>Keys
+                <select id="keymap-select">
+                  <option>Standard</option>
+                  <option>Emacs</option>
+                  <option>Vim</option>
+                </select>
+              </label>
+              <button id="clear-button" type="button" title="Clear the code for everyone (Ctrl+Z undoes it)">Clear</button>
+            </div>
+            <div id="editor" class="editor"></div>
+          </div>
+
+          <aside class="chat" aria-label="Chat">
+            <h2>codechat</h2>
+            <ol id="chat-log" class="chat-log" aria-live="polite"></ol>
+            <p id="typing-status" class="typing-status"></p>
+            <form id="chat-form" class="chat-form">
+              <textarea id="chat-input" rows="2" placeholder="Write a message…" aria-label="Message"></textarea>
+              <button type="submit">Send</button>
+            </form>
+          </aside>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer"><a href="/about.html">about</a> · <a href="http://johnbojorquez.com">contact</a></footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
