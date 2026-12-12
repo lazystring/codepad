@@ -25,6 +25,14 @@
         <span class="divider" aria-hidden="true">/</span>
         <h1 id="room-title" class="room-title"></h1>
         <span id="connection-status" class="status-dot" role="status"></span>
+        <select id="language-select" class="language-select" aria-label="Language" title="Language (changes it for everyone)">
+          <option>C/C++</option>
+          <option>Java</option>
+          <option>Python</option>
+          <option>JavaScript</option>
+          <option>Scheme</option>
+          <option>Plain text</option>
+        </select>
       </div>
       <div class="topbar-actions">
         <ul id="people" class="people room-only" aria-label="People in this room"></ul>
@@ -32,19 +40,45 @@
           <svg class="icon icon-link" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></svg>
           <svg class="icon icon-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
         </button>
-        <button id="chat-toggle" class="icon-button room-only" type="button" aria-label="Chat" title="Chat" aria-controls="chat-panel" aria-expanded="false">
+        <button id="chat-toggle" class="icon-button room-only" type="button" aria-label="Chat" title="Chat (Ctrl J)" aria-controls="chat-panel" aria-expanded="false">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z" /></svg>
           <span id="unread-count" class="badge" hidden></span>
         </button>
         <a class="icon-button home-only" href="https://github.com/lazystring/codepad" aria-label="Source on GitHub" title="Source on GitHub">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21" /></svg>
         </a>
-        <button id="theme-toggle" class="icon-button" type="button" aria-label="Switch theme">
+        <button id="menu-button" class="icon-button room-only" type="button" aria-label="More" title="More" popovertarget="room-menu">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2" /><circle cx="12" cy="12" r="1.2" /><circle cx="19" cy="12" r="1.2" /></svg>
+        </button>
+        <button id="theme-toggle" class="icon-button home-only" type="button" aria-label="Switch theme">
           <svg class="icon icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
           <svg class="icon icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z" /></svg>
         </button>
       </div>
     </header>
+
+    <div id="room-menu" class="menu" popover role="menu" aria-label="More">
+      <div class="menu-row">
+        <span id="font-size-label">Text size</span>
+        <div class="stepper" role="group" aria-labelledby="font-size-label">
+          <button id="font-smaller" type="button" aria-label="Smaller text" title="Smaller text (Ctrl −)">−</button>
+          <output id="font-size" aria-live="polite">14</output>
+          <button id="font-larger" type="button" aria-label="Larger text" title="Larger text (Ctrl +)">+</button>
+        </div>
+      </div>
+      <fieldset id="keymap-options" class="menu-row segmented">
+        <legend>Keys</legend>
+        <div>
+          <label><input type="radio" name="keymap" value="Standard" checked /><span>Standard</span></label>
+          <label><input type="radio" name="keymap" value="Emacs" /><span>Emacs</span></label>
+          <label><input type="radio" name="keymap" value="Vim" /><span>Vim</span></label>
+        </div>
+      </fieldset>
+      <button id="menu-theme" class="menu-item" type="button">Switch to dark theme</button>
+      <hr />
+      <button id="clear-button" class="menu-item danger" type="button">Clear code</button>
+      <button id="leave-button" class="menu-item" type="button">Leave room</button>
+    </div>
 
     <main id="home" class="home">
       <h1 class="wordmark">codepad<span class="cursor" aria-hidden="true"></span></h1>
@@ -64,29 +98,7 @@
     <main id="workspace" class="workspace" hidden>
       <section class="editor-panel" aria-label="Code">
         <div id="editor" class="editor"></div>
-        <footer class="statusbar">
-          <label class="status-select">
-            <span class="visually-hidden">Language</span>
-            <select id="language-select">
-              <option>C/C++</option>
-              <option>Java</option>
-              <option>Python</option>
-              <option>JavaScript</option>
-              <option>Scheme</option>
-              <option>Plain text</option>
-            </select>
-          </label>
-          <label class="status-select">
-            <span class="visually-hidden">Keys</span>
-            <select id="keymap-select">
-              <option>Standard</option>
-              <option>Emacs</option>
-              <option>Vim</option>
-            </select>
-          </label>
-          <span id="cursor-position" class="cursor-position">Ln 1, Col 1</span>
-          <button id="clear-button" class="text-button" type="button" title="Clear the code for everyone (Ctrl+Z undoes it)">Clear</button>
-        </footer>
+        <span id="cursor-position" class="cursor-position" aria-hidden="true">Ln 1, Col 1</span>
       </section>
 
       <aside id="chat-panel" class="chat" aria-label="Chat">
@@ -106,6 +118,11 @@
         </form>
       </aside>
     </main>
+
+    <div id="toast" class="toast" role="status" hidden>
+      <span id="toast-text"></span>
+      <button id="toast-undo" class="toast-action" type="button">Undo</button>
+    </div>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

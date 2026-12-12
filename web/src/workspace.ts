@@ -1,9 +1,10 @@
+import type { Chat } from './chat';
 import type { Collab } from './collab';
 import { colorFor, initials } from './colors';
 import type { Connection, ConnectionStatus } from './connection';
 import type { CodeEditor, Cursor } from './editor';
+import { DEFAULT_FONT_SIZE, FONT_SIZE_STORAGE_KEY, FONT_SIZES, stepFontSize, storedFontSize } from './font-size';
 import { DEFAULT_LANGUAGE, isKeymap, isLanguage, type Keymap } from './languages';
-import type { Chat } from './chat';
 import { inviteUrl } from './room-name';
 
 export interface WorkspaceElements {
@@ -11,33 +12,52 @@ export interface WorkspaceElements {
   roomBar: HTMLElement;
   roomTitle: HTMLElement;
   connection: HTMLElement;
+  language: HTMLSelectElement;
   people: HTMLUListElement;
   invite: HTMLButtonElement;
   chatToggle: HTMLButtonElement;
   unread: HTMLElement;
   chatClose: HTMLButtonElement;
   chatInput: HTMLTextAreaElement;
-  language: HTMLSelectElement;
-  keymap: HTMLSelectElement;
-  cursor: HTMLElement;
+  menu: HTMLElement;
+  menuButton: HTMLButtonElement;
+  fontSmaller: HTMLButtonElement;
+  fontLarger: HTMLButtonElement;
+  fontSize: HTMLOutputElement;
+  keymap: HTMLFieldSetElement;
   clear: HTMLButtonElement;
+  leave: HTMLButtonElement;
   editor: HTMLElement;
+  cursor: HTMLElement;
+  toast: HTMLElement;
+  toastText: HTMLElement;
+  toastUndo: HTMLButtonElement;
 }
 
 const KEYMAP_STORAGE_KEY = 'codepad.keymap';
 /** Avatars shown before the rest are summed up as "+N". */
 export const MAX_AVATARS = 5;
+/** How long the "Code cleared" message, with its Undo button, stays up. */
+export const TOAST_MS = 8000;
+/** A clear older than this is not announced (it is old news to someone just joining). */
+const CLEAR_NOTICE_WINDOW_MS = 10_000;
 /** On screens narrower than this, chat is a drawer that starts closed. */
 const WIDE_SCREEN = '(min-width: 56rem)';
 
-/** The room view: top bar, editor with its status bar, and chat. */
+const PERSON_ICON =
+  '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>';
+
+/** The room view: top bar, menu, editor and chat. */
 export class Workspace {
   private members: string[] = [];
   private editor: CodeEditor | null = null;
   private ownName = '';
   private room = '';
   private unreadCount = 0;
+  private fontSize = storedFontSize();
   private inviteTimer: ReturnType<typeof setTimeout> | undefined;
+  private toastTimer: ReturnType<typeof setTimeout> | undefined;
+  private undoClear: (() => void) | null = null;
 
   constructor(
     private readonly el: WorkspaceElements,
@@ -55,36 +75,85 @@ export class Workspace {
 
     // The language is part of the shared document, so everyone sees the same one.
     collab.settings.observe((event) => {
-      if (!event.keysChanged.has('language')) return;
-      this.applyLanguage();
-      const by = collab.settings.get('languageSetBy');
-      if (!event.transaction.local && by) this.chat.notice(`${by} switched to ${this.language}.`);
+      if (event.transaction.local) return;
+      if (event.keysChanged.has('language')) {
+        this.applyLanguage();
+        const by = collab.settings.get('languageSetBy');
+        if (by) this.chat.notice(`${by} switched to ${this.language}.`);
+      }
+      const clearedAt = Number(collab.settings.get('clearedAt'));
+      if (event.keysChanged.has('clearedAt') && Date.now() - clearedAt < CLEAR_NOTICE_WINDOW_MS) {
+        this.chat.notice(`${collab.settings.get('clearedBy')} cleared the code.`);
+      }
     });
     el.language.addEventListener('change', () => {
       collab.doc.transact(() => {
         collab.settings.set('language', el.language.value);
         collab.settings.set('languageSetBy', this.ownName);
       });
+      this.applyLanguage();
       this.editor?.view.focus();
     });
 
+    // Menu: a popover, placed under its button when it opens.
+    el.menu.addEventListener('toggle', (event) => {
+      if ((event as ToggleEvent).newState === 'open') this.placeMenu();
+    });
+
+    // Text size: per person, remembered, also on Ctrl/Cmd + =, - and 0 in the editor.
+    this.applyFontSize(this.fontSize, false);
+    el.fontSmaller.addEventListener('click', () => this.applyFontSize(stepFontSize(this.fontSize, -1)));
+    el.fontLarger.addEventListener('click', () => this.applyFontSize(stepFontSize(this.fontSize, 1)));
+    el.editor.addEventListener(
+      'keydown',
+      (event) => {
+        if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+        if (event.key === '=' || event.key === '+') this.applyFontSize(stepFontSize(this.fontSize, 1));
+        else if (event.key === '-') this.applyFontSize(stepFontSize(this.fontSize, -1));
+        else if (event.key === '0') this.applyFontSize(DEFAULT_FONT_SIZE);
+        else return;
+        event.preventDefault(); // instead of zooming the whole page
+      },
+      { capture: true },
+    );
+
+    // Keys: per person, remembered.
     const saved = localStorage.getItem(KEYMAP_STORAGE_KEY);
-    el.keymap.value = isKeymap(saved) ? saved : 'Standard';
+    this.checkKeymap(isKeymap(saved) ? saved : 'Standard');
     el.keymap.addEventListener('change', () => {
-      const keymap = el.keymap.value as Keymap;
-      localStorage.setItem(KEYMAP_STORAGE_KEY, keymap);
-      this.editor?.setKeymap(keymap);
-      this.editor?.view.focus();
+      localStorage.setItem(KEYMAP_STORAGE_KEY, this.keymap);
+      this.editor?.setKeymap(this.keymap);
     });
 
-    el.clear.addEventListener('click', () => {
-      collab.text.delete(0, collab.text.length); // undo (Ctrl+Z) brings it back
-      this.editor?.view.focus();
+    el.clear.addEventListener('click', () => this.clearCode());
+    el.leave.addEventListener('click', () => location.assign(location.pathname));
+    el.toastUndo.addEventListener('click', () => {
+      this.undoClear?.();
+      this.hideToast();
     });
 
     el.invite.addEventListener('click', () => void this.copyInvite());
     el.chatToggle.addEventListener('click', () => this.setChatOpen(!this.chatOpen));
     el.chatClose.addEventListener('click', () => this.setChatOpen(false));
+
+    // Ctrl/Cmd+J opens chat with the cursor in the message box, or closes it;
+    // Escape in the message box goes back to the code.
+    document.addEventListener('keydown', (event) => {
+      if (el.root.hidden || !(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'j') return;
+      event.preventDefault();
+      if (this.chatOpen && document.activeElement === el.chatInput) {
+        this.setChatOpen(false);
+        this.editor?.view.focus();
+      } else {
+        this.setChatOpen(true);
+        el.chatInput.focus();
+      }
+    });
+    el.chatInput.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      if (!matchMedia(WIDE_SCREEN).matches) this.setChatOpen(false);
+      this.editor?.view.focus();
+    });
   }
 
   /** Called by Chat when someone else's message arrives. */
@@ -109,7 +178,7 @@ export class Workspace {
     this.setChatOpen(matchMedia(WIDE_SCREEN).matches);
     if (!this.editor) {
       const { createEditor } = await import('./editor');
-      this.editor = createEditor(this.el.editor, this.collab, this.el.keymap.value as Keymap, (c) => this.showCursor(c));
+      this.editor = createEditor(this.el.editor, this.collab, this.keymap, (c) => this.showCursor(c));
     }
     this.applyLanguage();
     this.editor.view.focus();
@@ -127,6 +196,63 @@ export class Workspace {
     this.el.unread.hidden = true;
     this.el.chatToggle.setAttribute('aria-label', 'Chat');
     if (!matchMedia(WIDE_SCREEN).matches) this.el.chatInput.focus();
+  }
+
+  private placeMenu(): void {
+    const button = this.el.menuButton.getBoundingClientRect();
+    this.el.menu.style.top = `${button.bottom + 6}px`;
+    this.el.menu.style.right = `${Math.max(8, document.documentElement.clientWidth - button.right)}px`;
+  }
+
+  private applyFontSize(size: number, save = true): void {
+    this.fontSize = size;
+    this.el.editor.style.setProperty('--code-font-size', `${size}px`);
+    this.el.fontSize.value = String(size);
+    this.el.fontSmaller.disabled = size <= FONT_SIZES[0];
+    this.el.fontLarger.disabled = size >= FONT_SIZES.at(-1)!;
+    if (save) localStorage.setItem(FONT_SIZE_STORAGE_KEY, String(size));
+    this.editor?.view.requestMeasure();
+  }
+
+  private get keymap(): Keymap {
+    const value = this.el.keymap.querySelector<HTMLInputElement>('input:checked')?.value ?? null;
+    return isKeymap(value) ? value : 'Standard';
+  }
+
+  private checkKeymap(keymap: Keymap): void {
+    for (const radio of this.el.keymap.querySelectorAll<HTMLInputElement>('input')) radio.checked = radio.value === keymap;
+  }
+
+  private clearCode(): void {
+    this.el.menu.hidePopover();
+    const text = this.collab.text.toString();
+    if (text) {
+      this.collab.doc.transact(() => {
+        this.collab.text.delete(0, this.collab.text.length);
+        this.collab.settings.set('clearedBy', this.ownName);
+        this.collab.settings.set('clearedAt', String(Date.now()));
+      });
+      this.undoClear = () => {
+        this.collab.text.insert(0, text);
+        this.undoClear = null;
+      };
+      this.showToast('Code cleared.');
+    }
+    this.editor?.view.focus();
+  }
+
+  private showToast(text: string): void {
+    this.el.toastText.textContent = text;
+    this.el.toast.hidden = false;
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => this.hideToast(), TOAST_MS);
+  }
+
+  private hideToast(): void {
+    clearTimeout(this.toastTimer);
+    this.el.toast.hidden = true;
+    this.undoClear = null;
+    this.editor?.view.focus();
   }
 
   private async copyInvite(): Promise<void> {
@@ -170,8 +296,7 @@ export class Workspace {
     this.members = members;
     // You first, then everyone else in the order they joined.
     const ordered = [...members.filter((m) => m === this.ownName), ...members.filter((m) => m !== this.ownName)];
-    const shown = ordered.slice(0, MAX_AVATARS);
-    const items = shown.map((name) => {
+    const items = ordered.slice(0, MAX_AVATARS).map((name) => {
       const item = document.createElement('li');
       item.className = name === this.ownName ? 'avatar me' : 'avatar';
       item.textContent = initials(name);
@@ -189,6 +314,14 @@ export class Workspace {
       more.setAttribute('aria-label', `${hidden.length} more: ${hidden.join(', ')}`);
       items.push(more);
     }
+    // On phones, a head count takes the place of the avatars (see styles.css).
+    const count = document.createElement('li');
+    count.className = 'head-count';
+    count.setAttribute('aria-hidden', 'true');
+    count.title = ordered.join(', ');
+    count.innerHTML = PERSON_ICON;
+    count.append(String(ordered.length));
+    items.push(count);
     this.el.people.replaceChildren(...items);
   }
 

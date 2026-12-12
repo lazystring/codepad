@@ -14,6 +14,10 @@ real time.
   page suggests a fresh room name; the address bar (or the link button)
   gives a link that opens the home page with the room filled in.
 - **Themes:** light and dark. Follows the system until you pick one.
+- **Layout:** the language (shared by the room) sits next to the room name.
+  Personal settings — text size, keys, theme — and Clear (with Undo) and
+  Leave are in the ⋯ menu. Shortcuts: Ctrl/Cmd + = − 0 for text size in the
+  editor, Ctrl/Cmd+J to jump to chat, Escape to jump back.
 
 ## How it fits together
 

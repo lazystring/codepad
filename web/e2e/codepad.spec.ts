@@ -1,6 +1,14 @@
 import type { Browser, Page } from '@playwright/test';
 import { editorText, expect, joinAs, roomName, test, type CodepadServer } from './fixtures';
 
+/** Opens the room's "More" menu. */
+async function openMenu(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'More' }).click();
+  await expect(page.locator('#room-menu')).toBeVisible();
+}
+
+const editorFontSize = (page: Page) => page.locator('.cm-editor').evaluate((el) => getComputedStyle(el).fontSize);
+
 /** Opens a page each for ann and bob, both in the same new room. */
 async function annAndBob(browser: Browser, server: CodepadServer, title: string): Promise<[Page, Page, string]> {
   const room = roomName(title);
@@ -50,7 +58,9 @@ test.describe('editing together', () => {
 
   test('with Vim keys chosen, "i" enters insert mode and Escape leaves it', async ({ page, server }) => {
     await joinAs(page, server, 'vimmer', roomName('vim'));
-    await page.getByLabel('Keys').selectOption('Vim');
+    await openMenu(page);
+    await page.locator('label', { hasText: 'Vim' }).click();
+    await page.keyboard.press('Escape');
     await page.locator('.cm-content').click();
     await page.keyboard.type('ihello');
     await page.keyboard.press('Escape');
@@ -58,7 +68,7 @@ test.describe('editing together', () => {
     await expect.poll(() => editorText(page)).toBe('hell');
   });
 
-  test('the status bar shows the line and column of the cursor', async ({ page, server }) => {
+  test('the corner of the editor shows the line and column of the cursor', async ({ page, server }) => {
     await joinAs(page, server, 'ann', roomName('cursor'));
     await page.locator('.cm-content').click();
     await page.keyboard.type('one\ntwo!');
@@ -66,15 +76,87 @@ test.describe('editing together', () => {
   });
 });
 
+test.describe('the More menu', () => {
+  test('text size goes up and down from the menu and with Ctrl +/−/0 in the editor, and is remembered', async ({ page, server }) => {
+    await joinAs(page, server, 'ann', roomName('font-size'));
+    expect(await editorFontSize(page)).toBe('14px');
+
+    await openMenu(page);
+    await page.getByRole('button', { name: 'Larger text' }).click();
+    await expect(page.locator('#font-size')).toHaveText('15');
+    expect(await editorFontSize(page)).toBe('15px');
+    await page.keyboard.press('Escape');
+
+    await page.locator('.cm-content').click();
+    await page.keyboard.press('Control+=');
+    expect(await editorFontSize(page)).toBe('16px');
+    await page.keyboard.press('Control+-');
+    await page.keyboard.press('Control+-');
+    expect(await editorFontSize(page)).toBe('14px');
+    await page.keyboard.press('Control+=');
+
+    await page.reload();
+    await page.getByLabel('Your name').fill('ann');
+    await page.getByRole('button', { name: /room/ }).click();
+    await expect(page.locator('.cm-content')).toBeVisible();
+    expect(await editorFontSize(page)).toBe('15px');
+    await page.locator('.cm-content').click();
+    await page.keyboard.press('Control+0');
+    expect(await editorFontSize(page)).toBe('14px');
+  });
+
+  test('Clear code empties it for everyone, tells them who did it, and Undo brings it back', async ({ browser, server }) => {
+    const [ann, bob] = await annAndBob(browser, server, 'clear');
+    await ann.locator('.cm-content').click();
+    await ann.keyboard.type('keep me');
+    await expect.poll(() => editorText(bob)).toBe('keep me');
+
+    await openMenu(ann);
+    await ann.getByRole('button', { name: 'Clear code' }).click();
+    await expect.poll(() => editorText(bob)).toBe('');
+    await expect(bob.locator('#chat-log')).toContainText('ann cleared the code.');
+    await expect(ann.getByRole('status').filter({ hasText: 'Code cleared.' })).toBeVisible();
+
+    await ann.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(() => editorText(bob)).toBe('keep me');
+    expect(await editorText(ann)).toBe('keep me');
+    await expect(ann.locator('#toast')).toBeHidden();
+  });
+
+  test('Leave room returns to a fresh home page with the name kept, and the others see you leave', async ({ browser, server }) => {
+    const [ann, bob, room] = await annAndBob(browser, server, 'leave');
+
+    await openMenu(ann);
+    await ann.getByRole('button', { name: 'Leave room' }).click();
+
+    await expect(ann.getByLabel('Your name')).toHaveValue('ann');
+    await expect(ann.getByLabel('Room', { exact: true })).not.toHaveValue(room);
+    expect(new URL(ann.url()).search).toBe('');
+    await expect(bob.locator('#chat-log')).toContainText('ann left.');
+    await expect(bob.locator('#people li.avatar')).toHaveText(['BO']);
+  });
+
+  test('the theme can be switched from the menu inside a room', async ({ browser, server }) => {
+    const page = await browser.newPage({ colorScheme: 'light' });
+    await joinAs(page, server, 'ann', roomName('menu-theme'));
+    await expect(page.getByRole('button', { name: /switch to/i })).toHaveCount(0); // only in the menu
+
+    await openMenu(page);
+    await page.getByRole('button', { name: 'Switch to dark theme' }).click();
+    expect(await page.locator('html').getAttribute('data-theme')).toBe('dark');
+    await expect(page.getByRole('button', { name: 'Switch to light theme' })).toBeVisible();
+  });
+});
+
 test.describe('people in the room', () => {
   test('everyone appears as an avatar with initials, you first, named in full for screen readers', async ({ browser, server }) => {
     const [ann, bob] = await annAndBob(browser, server, 'avatars');
 
-    await expect(ann.locator('#people li')).toHaveText(['AN', 'BO']);
+    await expect(ann.locator('#people li.avatar')).toHaveText(['AN', 'BO']);
     await expect(ann.getByRole('listitem', { name: 'ann (you)' })).toBeVisible();
-    await expect(bob.locator('#people li')).toHaveText(['BO', 'AN']);
+    await expect(bob.locator('#people li.avatar')).toHaveText(['BO', 'AN']);
     await bob.close();
-    await expect(ann.locator('#people li')).toHaveText(['AN']);
+    await expect(ann.locator('#people li.avatar')).toHaveText(['AN']);
   });
 
   test('beyond five people, the rest are summed up as "+N"', async ({ browser, server }) => {
@@ -85,8 +167,20 @@ test.describe('people in the room', () => {
       await joinAs(page, server, name, room);
       pages.push(page);
     }
-    await expect(pages[0].locator('#people li')).toHaveText(['P1', 'P2', 'P3', 'P4', 'P5', '+2']);
+    await expect(pages[0].locator('#people li.avatar')).toHaveText(['P1', 'P2', 'P3', 'P4', 'P5', '+2']);
     await expect(pages[0].getByRole('listitem', { name: '2 more: p6, p7' })).toBeVisible();
+  });
+
+  test('on a phone, a head count replaces the avatars and the room name stays in view', async ({ browser, server }) => {
+    const room = roomName('phone');
+    await joinAs(await browser.newPage(), server, 'ann', room);
+    const phone = await browser.newPage({ viewport: { width: 390, height: 800 } });
+    await joinAs(phone, server, 'bob', room);
+
+    await expect(phone.locator('.head-count')).toBeVisible();
+    await expect(phone.locator('.head-count')).toHaveText('2');
+    await expect(phone.locator('#people li.avatar').first()).toBeHidden();
+    await expect(phone.locator('#room-title')).toBeInViewport();
   });
 });
 
@@ -103,6 +197,15 @@ test.describe('chat', () => {
     await expect(message.locator('.text')).toHaveText('see line 3');
     await expect(ann.locator('#chat-log .chat-message.mine .author')).toHaveText('You');
     await expect(bob.locator('#typing-status')).toHaveText('');
+  });
+
+  test('Ctrl+J from the code jumps to the message box, and Escape jumps back', async ({ page, server }) => {
+    await joinAs(page, server, 'ann', roomName('chat-keys'));
+    await page.locator('.cm-content').click();
+    await page.keyboard.press('Control+j');
+    await expect(page.getByLabel('Message')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.cm-content')).toBeFocused();
   });
 
   test('with chat closed, new messages are counted on the chat button and cleared when it opens', async ({ browser, server }) => {
@@ -235,6 +338,7 @@ test.describe('theme', () => {
     await joinAs(page, server, 'ann', roomName('editor-theme'));
     const editorBackground = () => page.locator('.cm-editor').evaluate((el) => getComputedStyle(el).backgroundColor);
     const light = await editorBackground();
+    await openMenu(page);
     await page.getByRole('button', { name: 'Switch to dark theme' }).click();
     expect(await editorBackground()).not.toBe(light);
   });
@@ -253,7 +357,7 @@ test.describe('connection', () => {
 
     await expect(ann.getByLabel('Connected')).toBeVisible({ timeout: 20_000 });
     await expect(bob.getByLabel('Connected')).toBeVisible({ timeout: 20_000 });
-    await expect(ann.locator('#people li')).toHaveText(['AN', 'BO'], { timeout: 20_000 });
+    await expect(ann.locator('#people li.avatar')).toHaveText(['AN', 'BO'], { timeout: 20_000 });
 
     await bob.locator('.cm-content').click();
     await bob.keyboard.press('Control+End');

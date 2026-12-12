@@ -36,12 +36,12 @@ export interface CodeEditor {
   setKeymap(keymap: Keymap): void;
 }
 
-/** A CodeMirror editor bound to the group's shared text, showing other coders' cursors. */
 export interface Cursor {
   line: number;
   column: number;
 }
 
+/** A CodeMirror editor bound to the room's shared text, showing everyone else's cursor. */
 export function createEditor(
   parent: HTMLElement,
   collab: Collab,

@@ -4,7 +4,7 @@ import { Collab } from './collab';
 import { Connection } from './connection';
 import { JoinForm } from './join-form';
 import { randomRoomName, roomFromUrl } from './room-name';
-import { initTheme } from './theme';
+import { bindThemeToggle, initTheme } from './theme';
 import { Workspace } from './workspace';
 
 function element<T extends HTMLElement>(id: string): T {
@@ -19,7 +19,9 @@ function serverUrl(): string {
   return `${scheme}://${location.host}/web-socket`;
 }
 
-initTheme(element('theme-toggle'));
+initTheme();
+bindThemeToggle(element('theme-toggle'), 'icon');
+bindThemeToggle(element('menu-theme'), 'text');
 
 const connection = new Connection(serverUrl());
 const collab = new Collab(connection);
@@ -44,17 +46,26 @@ workspace = new Workspace(
     roomBar: element('room-bar'),
     roomTitle: element('room-title'),
     connection: element('connection-status'),
+    language: element('language-select'),
     people: element('people'),
     invite: element('invite-button'),
     chatToggle: element('chat-toggle'),
     unread: element('unread-count'),
     chatClose: element('chat-close'),
     chatInput: element('chat-input'),
-    language: element('language-select'),
-    keymap: element('keymap-select'),
-    cursor: element('cursor-position'),
+    menu: element('room-menu'),
+    menuButton: element('menu-button'),
+    fontSmaller: element('font-smaller'),
+    fontLarger: element('font-larger'),
+    fontSize: element('font-size'),
+    keymap: element('keymap-options'),
     clear: element('clear-button'),
+    leave: element('leave-button'),
     editor: element('editor'),
+    cursor: element('cursor-position'),
+    toast: element('toast'),
+    toastText: element('toast-text'),
+    toastUndo: element('toast-undo'),
   },
   collab,
   connection,
