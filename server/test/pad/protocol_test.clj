@@ -1,6 +1,6 @@
-(ns codepad.protocol-test
+(ns pad.protocol-test
   (:require [clojure.test :refer [deftest is testing]]
-            [codepad.protocol :as protocol]))
+            [pad.protocol :as protocol]))
 
 (deftest a-valid-join-message-parses-to-a-map-with-keyword-keys
   (is (= {:message {:type "join" :name "ann" :group "cs101" :clientId 7}}

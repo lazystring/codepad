@@ -4,7 +4,7 @@ import type { ClientMessage, ServerMessage } from '../src/protocol';
 import { FakeConnection } from './fakes';
 
 /**
- * An in-memory stand-in for the server's group logic (server/src/codepad/
+ * An in-memory stand-in for the server's group logic (server/src/pad/
  * groups.clj): it numbers, logs, acknowledges and relays updates. Messages
  * to coders wait in each coder's inbox until the test delivers them, so a
  * test decides exactly which edits each coder has seen.

@@ -6,8 +6,8 @@ import { resolve } from 'node:path';
 const SERVER_DIR = resolve(import.meta.dirname, '../../server');
 const STATIC_DIR = resolve(import.meta.dirname, '../dist');
 
-/** The real codepad server, run with `clojure -M:run`. */
-export class CodepadServer {
+/** The real pad server, run with `clojure -M:run`. */
+export class PadServer {
   private process: ChildProcess | null = null;
   port = 0;
 
@@ -30,7 +30,7 @@ export class CodepadServer {
       let output = '';
       child.stdout!.on('data', (chunk: Buffer) => {
         output += chunk;
-        const match = output.match(/codepad listening on port (\d+)/);
+        const match = output.match(/pad listening on port (\d+)/);
         if (match) resolvePort(Number(match[1]));
       });
       child.on('exit', (code) => reject(new Error(`server exited with ${code} before listening:\n${output}`)));
@@ -47,11 +47,11 @@ export class CodepadServer {
   }
 }
 
-export const test = base.extend<{ restartableServer: CodepadServer }, { server: CodepadServer }>({
+export const test = base.extend<{ restartableServer: PadServer }, { server: PadServer }>({
   // One server per worker; tests keep apart by using their own room names.
   server: [
     async ({}, use) => {
-      const server = new CodepadServer();
+      const server = new PadServer();
       await server.start();
       await use(server);
       await server.stop();
@@ -60,7 +60,7 @@ export const test = base.extend<{ restartableServer: CodepadServer }, { server: 
   ],
   // A server of the test's own, for tests that stop or restart it.
   restartableServer: async ({}, use) => {
-    const server = new CodepadServer();
+    const server = new PadServer();
     await server.start();
     await use(server);
     await server.stop();
@@ -69,8 +69,8 @@ export const test = base.extend<{ restartableServer: CodepadServer }, { server: 
 
 export { expect };
 
-/** Opens codepad in a new page and joins room as name. */
-export async function joinAs(page: Page, server: CodepadServer, name: string, room: string): Promise<void> {
+/** Opens pad in a new page and joins room as name. */
+export async function joinAs(page: Page, server: PadServer, name: string, room: string): Promise<void> {
   await page.goto(server.url);
   await page.getByLabel('Room', { exact: true }).fill(room);
   await page.getByLabel('Your name').fill(name);

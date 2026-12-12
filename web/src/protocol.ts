@@ -1,4 +1,4 @@
-/** Messages exchanged with the codepad server (see server/src/codepad/groups.clj). */
+/** Messages exchanged with the pad server (see server/src/pad/groups.clj). */
 
 export const MAX_NAME_LENGTH = 24;
 export const MAX_CHAT_LENGTH = 2000;

@@ -1,6 +1,6 @@
 <img src="web/public/favicon.svg" align="right" width="64" alt=""/>
 
-# Codepad
+# Pad
 
 A shared code editor with chat. Everyone in a room edits the same code in
 real time.
@@ -38,7 +38,7 @@ snapshot that replaces it. Rooms exist only in memory. If the server
 restarts, clients reconnect and restore the code from their own copies.
 
 The message types are defined in `web/src/protocol.ts` and handled in
-`server/src/codepad/groups.clj`. (The protocol and server still call a room a
+`server/src/pad/groups.clj`. (The protocol and server still call a room a
 *group*.)
 
 ## Requirements
@@ -85,8 +85,8 @@ these on every push and pull request.
 
 ```sh
 cd web && npm ci && npm run build      # writes web/dist
-cd ../server && clojure -T:build uber  # writes server/target/codepad.jar, including web/dist
-java -jar target/codepad.jar
+cd ../server && clojure -T:build uber  # writes server/target/pad.jar, including web/dist
+java -jar target/pad.jar
 ```
 
 The jar serves the frontend and the WebSocket on one port. Settings come from

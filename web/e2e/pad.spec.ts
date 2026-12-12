@@ -1,5 +1,5 @@
 import type { Browser, Page } from '@playwright/test';
-import { editorText, expect, joinAs, roomName, test, type CodepadServer } from './fixtures';
+import { editorText, expect, joinAs, roomName, test, type PadServer } from './fixtures';
 
 /** Opens the room's "More" menu. */
 async function openMenu(page: Page): Promise<void> {
@@ -10,7 +10,7 @@ async function openMenu(page: Page): Promise<void> {
 const editorFontSize = (page: Page) => page.locator('.cm-editor').evaluate((el) => getComputedStyle(el).fontSize);
 
 /** Opens a page each for ann and bob, both in the same new room. */
-async function annAndBob(browser: Browser, server: CodepadServer, title: string): Promise<[Page, Page, string]> {
+async function annAndBob(browser: Browser, server: PadServer, title: string): Promise<[Page, Page, string]> {
   const room = roomName(title);
   const ann = await browser.newPage();
   const bob = await browser.newPage();
@@ -401,6 +401,40 @@ test.describe('theme', () => {
     await openMenu(page);
     await page.getByRole('button', { name: 'Switch to dark theme' }).click();
     expect(await editorBackground()).not.toBe(light);
+  });
+});
+
+test.describe('settings saved when the app was called codepad', () => {
+  test('are carried over on the first visit: theme, name, keys and text size', async ({ browser, server }) => {
+    const page = await browser.newPage({ colorScheme: 'light' });
+    await page.goto(server.url);
+    await page.evaluate(() => {
+      localStorage.clear();
+      localStorage.setItem('codepad.theme', 'dark');
+      localStorage.setItem('codepad.name', 'Ada');
+      localStorage.setItem('codepad.keymap', 'Vim');
+      localStorage.setItem('codepad.fontSize', '20');
+    });
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(page.getByLabel('Your name')).toHaveValue('Ada');
+    expect(await page.evaluate(() => ({ ...localStorage }))).toEqual({
+      'pad.theme': 'dark',
+      'pad.name': 'Ada',
+      'pad.keymap': 'Vim',
+      'pad.fontSize': '20',
+    });
+  });
+
+  test('do not replace a setting chosen since the rename', async ({ browser, server }) => {
+    const page = await browser.newPage({ colorScheme: 'light' });
+    await page.goto(server.url);
+    await page.evaluate(() => {
+      localStorage.setItem('codepad.theme', 'dark');
+      localStorage.setItem('pad.theme', 'light');
+    });
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   });
 });
 

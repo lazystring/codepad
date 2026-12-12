@@ -1,7 +1,7 @@
-(ns codepad.groups-test
+(ns pad.groups-test
   "Channels are plain keywords here: the transitions never look inside them."
   (:require [clojure.test :refer [deftest is testing]]
-            [codepad.groups :as groups]))
+            [pad.groups :as groups]))
 
 (defn- send-msg
   "Applies one message from channel and returns {:state :out}."

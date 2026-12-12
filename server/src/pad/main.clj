@@ -1,5 +1,5 @@
-(ns codepad.main
-  (:require [codepad.server :as server])
+(ns pad.main
+  (:require [pad.server :as server])
   (:gen-class))
 
 (defn -main
@@ -8,5 +8,5 @@
   [& _]
   (let [{:keys [port]} (server/start {:port (parse-long (or (System/getenv "PORT") "8081"))
                                       :static-dir (System/getenv "STATIC_DIR")})]
-    (println "codepad listening on port" port)
+    (println "pad listening on port" port)
     @(promise)))

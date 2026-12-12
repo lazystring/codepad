@@ -1,16 +1,16 @@
-(ns codepad.server
+(ns pad.server
   "HTTP and WebSocket server: /web-socket for coders, /health, and static files."
   (:require [clojure.data.json :as json]
-            [codepad.groups :as groups]
-            [codepad.protocol :as protocol]
-            [codepad.static :as static]
+            [pad.groups :as groups]
+            [pad.protocol :as protocol]
+            [pad.static :as static]
             [org.httpkit.server :as http]))
 
 (defn- log [& args]
   (println (str (java.time.Instant/now)) (apply str args)))
 
 (defn- transition!
-  "Applies a codepad.groups transition and sends its messages. Holding the
+  "Applies a pad.groups transition and sends its messages. Holding the
   lock while sending keeps every coder's messages in seq order."
   [{:keys [state lock]} f & args]
   (locking lock

@@ -19,20 +19,20 @@ describe('randomRoomName', () => {
 
 describe('roomFromUrl', () => {
   test('reads and trims the room parameter, decoding spaces and symbols', () => {
-    expect(roomFromUrl('https://codepad.test/?room=cs101')).toBe('cs101');
-    expect(roomFromUrl('https://codepad.test/?room=%20Data%20%26%20AI%20')).toBe('Data & AI');
+    expect(roomFromUrl('https://pad.test/?room=cs101')).toBe('cs101');
+    expect(roomFromUrl('https://pad.test/?room=%20Data%20%26%20AI%20')).toBe('Data & AI');
   });
 
   test('a link with no room, or a blank one, gives null', () => {
-    expect(roomFromUrl('https://codepad.test/')).toBeNull();
-    expect(roomFromUrl('https://codepad.test/?room=%20%20')).toBeNull();
+    expect(roomFromUrl('https://pad.test/')).toBeNull();
+    expect(roomFromUrl('https://pad.test/?room=%20%20')).toBeNull();
   });
 });
 
 describe('inviteUrl', () => {
   test('is the same page with only the room parameter, so it round-trips through roomFromUrl', () => {
-    const link = inviteUrl('https://codepad.test/?room=old&utm=x#top', 'Data & AI');
-    expect(link).toBe('https://codepad.test/?room=Data+%26+AI');
+    const link = inviteUrl('https://pad.test/?room=old&utm=x#top', 'Data & AI');
+    expect(link).toBe('https://pad.test/?room=Data+%26+AI');
     expect(roomFromUrl(link)).toBe('Data & AI');
   });
 });

@@ -6,7 +6,7 @@
 
  :aliases
  {;; Start the server: clojure -M:run
-  :run {:main-opts ["-m" "codepad.main"]}
+  :run {:main-opts ["-m" "pad.main"]}
 
   ;; Run the tests: clojure -X:test
   :test {:extra-paths ["test"]
