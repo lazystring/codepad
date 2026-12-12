@@ -3,8 +3,8 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   build: {
-    // The editor chunk (CodeMirror, languages, Vim and Emacs) is ~860 kB
-    // before gzip. It loads only after joining a room, not on the home page.
+    // The editor chunk (CodeMirror, Vim and Emacs) is ~550 kB before gzip;
+    // each language is a separate chunk, loaded when picked. It loads only after joining a room, not on the home page.
     chunkSizeWarningLimit: 1000,
     rollupOptions: {
       input: {

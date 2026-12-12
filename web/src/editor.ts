@@ -1,10 +1,5 @@
-import { cpp } from '@codemirror/lang-cpp';
-import { java } from '@codemirror/lang-java';
-import { javascript } from '@codemirror/lang-javascript';
-import { python } from '@codemirror/lang-python';
 import { indentLess, indentMore } from '@codemirror/commands';
-import { indentUnit, StreamLanguage } from '@codemirror/language';
-import { scheme } from '@codemirror/legacy-modes/mode/scheme';
+import { indentUnit } from '@codemirror/language';
 import { Compartment, EditorSelection, EditorState, type Extension } from '@codemirror/state';
 import { EditorView, keymap as keymapFacet, type Command } from '@codemirror/view';
 import { emacs } from '@replit/codemirror-emacs';
@@ -14,16 +9,8 @@ import { yCollab } from 'y-codemirror.next';
 import * as Y from 'yjs';
 import type { Collab } from './collab';
 import { editorTheme } from './editor-theme';
-import { DEFAULT_LANGUAGE, type Keymap, type Language } from './languages';
-
-const LANGUAGES: Record<Language, () => Extension> = {
-  'C/C++': () => cpp(),
-  Java: () => java(),
-  Python: () => python(),
-  JavaScript: () => javascript(),
-  Scheme: () => StreamLanguage.define(scheme),
-  'Plain text': () => [],
-};
+import { LANGUAGE_SUPPORT } from './language-support';
+import type { Keymap, Language } from './languages';
 
 const KEYMAPS: Record<Keymap, () => Extension> = {
   Standard: () => [],
@@ -60,7 +47,8 @@ const indentation: Extension = [
 
 export interface CodeEditor {
   view: EditorView;
-  setLanguage(language: Language): void;
+  /** Loads the language's support if needed, then applies it, unless another was picked meanwhile. */
+  setLanguage(language: Language): Promise<void>;
   setKeymap(keymap: Keymap): void;
 }
 
@@ -77,6 +65,7 @@ export function createEditor(
   onCursor: (cursor: Cursor) => void = () => {},
 ): CodeEditor {
   const language = new Compartment();
+  let wanted: Language | null = null;
   const keys = new Compartment();
   const view = new EditorView({
     parent,
@@ -88,7 +77,7 @@ export function createEditor(
       basicSetup,
       indentation,
       editorTheme,
-      language.of(LANGUAGES[DEFAULT_LANGUAGE]()),
+      language.of([]),
       yCollab(collab.text, collab.awareness, { undoManager: new Y.UndoManager(collab.text) }),
       EditorView.updateListener.of((update) => {
         if (!update.selectionSet && !update.docChanged) return;
@@ -101,7 +90,11 @@ export function createEditor(
   });
   return {
     view,
-    setLanguage: (name) => view.dispatch({ effects: language.reconfigure(LANGUAGES[name]()) }),
+    setLanguage: async (name) => {
+      wanted = name;
+      const support = await LANGUAGE_SUPPORT[name]();
+      if (wanted === name) view.dispatch({ effects: language.reconfigure(support) });
+    },
     setKeymap: (name) => view.dispatch({ effects: keys.reconfigure(KEYMAPS[name]()) }),
   };
 }

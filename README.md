@@ -5,8 +5,12 @@
 A shared code editor with chat. Everyone in a room edits the same code in
 real time.
 
-- **Editor:** CodeMirror 6 with C/C++, Java, Python, JavaScript and Scheme
-  highlighting, and Standard, Emacs or Vim keys.
+- **Editor:** CodeMirror 6 with Standard, Emacs or Vim keys and two-space
+  indentation. Highlighting for C, C++, C#, CSS, Go, Haskell, HTML, Java,
+  JavaScript, Kotlin, PHP, Python, Ruby, Rust, Scheme, Shell, SQL, Swift and
+  TypeScript; each language loads only when a room picks it. To add one, add
+  its name in `web/src/languages.ts` and its loader in
+  `web/src/language-support.ts`.
 - **Sync:** the code is a [Yjs](https://yjs.dev) CRDT, so edits from
   everyone merge cleanly, even when people type at the same time. You can see
   where everyone else's cursor is.

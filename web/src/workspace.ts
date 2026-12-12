@@ -4,7 +4,7 @@ import { colorFor, initials } from './colors';
 import type { Connection, ConnectionStatus } from './connection';
 import type { CodeEditor, Cursor } from './editor';
 import { DEFAULT_FONT_SIZE, FONT_SIZE_STORAGE_KEY, FONT_SIZES, stepFontSize, storedFontSize } from './font-size';
-import { DEFAULT_LANGUAGE, isKeymap, isLanguage, type Keymap } from './languages';
+import { isKeymap, LANGUAGE_NAMES, languageFor, type Keymap } from './languages';
 import { inviteUrl } from './room-name';
 
 export interface WorkspaceElements {
@@ -72,6 +72,8 @@ export class Workspace {
     connection.on('member-joined', ({ name }) => this.setMembers([...this.members, name]));
     connection.on('member-left', ({ name }) => this.setMembers(this.members.filter((m) => m !== name)));
     connection.onStatus((status) => this.showConnection(status));
+
+    el.language.replaceChildren(...LANGUAGE_NAMES.map((name) => new Option(name)));
 
     // The language is part of the shared document, so everyone sees the same one.
     collab.settings.observe((event) => {
@@ -280,12 +282,12 @@ export class Workspace {
 
   private get language() {
     const language = this.collab.settings.get('language');
-    return isLanguage(language) ? language : DEFAULT_LANGUAGE;
+    return languageFor(language);
   }
 
   private applyLanguage(): void {
     this.el.language.value = this.language;
-    this.editor?.setLanguage(this.language);
+    void this.editor?.setLanguage(this.language);
   }
 
   private showCursor({ line, column }: Cursor): void {

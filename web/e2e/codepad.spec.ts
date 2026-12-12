@@ -56,6 +56,35 @@ test.describe('editing together', () => {
     await expect(bob.locator('#chat-log')).toContainText('ann switched to Python.');
   });
 
+  test('each language highlights its keywords', async ({ page, server }) => {
+    const samples: Array<[string, string, string]> = [
+      ['C', 'int main(void) { return 0; }', 'return'],
+      ['C#', 'public class A {}', 'class'],
+      ['Go', 'func main() {}', 'func'],
+      ['Haskell', 'main = do return ()', 'do'],
+      ['Kotlin', 'fun main() {}', 'fun'],
+      ['PHP', '<?php function f() {}', 'function'],
+      ['Ruby', 'def f; end', 'def'],
+      ['Rust', 'fn main() {}', 'fn'],
+      ['Shell', 'if true; then echo; fi', 'if'],
+      ['SQL', 'SELECT 1', 'SELECT'],
+      ['Swift', 'func f() {}', 'func'],
+      ['TypeScript', 'interface A {}', 'interface'],
+    ];
+    await joinAs(page, server, 'ann', roomName('languages'));
+    const content = page.locator('.cm-content');
+    const plainColor = await content.evaluate((el) => getComputedStyle(el).color);
+    for (const [language, code, keyword] of samples) {
+      await page.getByLabel('Language').selectOption(language);
+      await content.click();
+      await page.keyboard.press('ControlOrMeta+a');
+      await page.keyboard.insertText(code);
+      const token = page.locator('.cm-line span', { hasText: new RegExp(`^${keyword}$`) }).first();
+      await expect(token, `${keyword} in ${language}`).toBeVisible();
+      expect(await token.evaluate((el) => getComputedStyle(el).color), `${keyword} in ${language}`).not.toBe(plainColor);
+    }
+  });
+
   test('with Vim keys chosen, "i" enters insert mode and Escape leaves it', async ({ page, server }) => {
     await joinAs(page, server, 'vimmer', roomName('vim'));
     await openMenu(page);
