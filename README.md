@@ -81,7 +81,7 @@ frontend, start the Clojure server themselves, and need Playwright's
 Chromium (`npx playwright install chromium`). GitHub Actions runs all of
 these on every push and pull request.
 
-## Building and deploying
+## Building
 
 ```sh
 cd web && npm ci && npm run build      # writes web/dist
@@ -101,3 +101,33 @@ the environment:
 Put it behind a reverse proxy that terminates TLS and forwards WebSocket
 upgrades. Pages served over HTTPS connect with `wss://` automatically.
 `/health` answers `ok` for health checks.
+
+## Deploying
+
+pad runs at https://pad.lazystring.dev, on a small server that also runs mail
+and other sites. systemd runs it on localhost, behind nginx. The server's own
+Java is too old, so each release brings a trimmed Java 21.
+
+```sh
+deploy/deploy.sh
+```
+
+This builds the current commit, uploads it to `/opt/pad/releases`, restarts
+pad and waits for `/health`. If the new release does not become healthy, the
+previous one is put back. The last three releases are kept. A restart
+disconnects everyone for a few seconds; open tabs reconnect and restore the
+code.
+
+Setting up a server, once:
+
+1. Add a DNS A record for the domain, pointing to the server.
+2. Copy the setup files over and run the script; its header lists what it
+   changes.
+
+   ```sh
+   scp -r deploy/server chrome@lazystring.xyz:pad-setup
+   ssh -t chrome@lazystring.xyz sudo bash pad-setup/setup.sh
+   ```
+
+For another server or domain, pass `DOMAIN=...` to `setup.sh` (after `sudo`)
+and set `PAD_TARGET` and `PAD_URL` for `deploy.sh`.

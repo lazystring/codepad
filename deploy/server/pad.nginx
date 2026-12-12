@@ -1,0 +1,28 @@
+# pad: proxied to the Java server on localhost. setup.sh fills in the
+# domain; certbot then adds the HTTPS parts.
+server {
+	listen 80;
+	listen [::]:80;
+	server_name @DOMAIN@;
+
+	gzip_proxied any;
+	gzip_types text/css text/javascript image/svg+xml;
+
+	location / {
+		proxy_pass http://127.0.0.1:8081;
+		proxy_set_header Host $host;
+	}
+
+	location = /web-socket {
+		proxy_pass http://127.0.0.1:8081;
+		proxy_set_header Host $host;
+		proxy_http_version 1.1;
+		proxy_set_header Upgrade $http_upgrade;
+		proxy_set_header Connection "upgrade";
+		# Browsers slow the heartbeat of a background tab to about once a
+		# minute, so the default 60 s would disconnect it.
+		proxy_read_timeout 10m;
+		# Edits are relayed as they arrive.
+		proxy_buffering off;
+	}
+}

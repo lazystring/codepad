@@ -1,0 +1,31 @@
+[Unit]
+Description=pad, a shared code editor
+After=network.target
+# Nothing to run until the first deploy.
+ConditionPathExists=/opt/pad/current
+# Keep retrying after crashes instead of giving up.
+StartLimitIntervalSec=0
+
+[Service]
+User=pad
+Environment=HOST=127.0.0.1 PORT=8081
+# The server has 481 MB of RAM and also runs mail, so every part of the
+# JVM's memory is capped. It peaks near 100 MB with 10 rooms of 4 people.
+ExecStart=/opt/pad/current/runtime/bin/java -Xmx48m -Xss512k -XX:MaxMetaspaceSize=48m -XX:ReservedCodeCacheSize=24m -XX:MaxDirectMemorySize=16m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:+ExitOnOutOfMemoryError -jar /opt/pad/current/pad.jar
+# The JVM exits with 143 when systemd stops it.
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=2
+
+# If memory runs out anyway, pad goes first, not the mail server.
+MemoryMax=192M
+OOMScoreAdjust=500
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+
+[Install]
+WantedBy=multi-user.target
