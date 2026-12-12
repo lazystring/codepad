@@ -68,6 +68,37 @@ test.describe('editing together', () => {
     await expect.poll(() => editorText(page)).toBe('hell');
   });
 
+  test('Tab inserts two spaces, up to the next two-space stop', async ({ page, server }) => {
+    await joinAs(page, server, 'ann', roomName('tab'));
+    await page.locator('.cm-content').click();
+    await page.keyboard.press('Tab');
+    await page.keyboard.type('a');
+    await page.keyboard.press('Tab');
+    await page.keyboard.type('b');
+    expect(await editorText(page)).toBe('  a b');
+  });
+
+  test('Tab with lines selected indents them by two spaces, and Shift+Tab takes it back', async ({ page, server }) => {
+    await joinAs(page, server, 'ann', roomName('tab-lines'));
+    await page.locator('.cm-content').click();
+    await page.keyboard.type('one\ntwo');
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.press('Tab');
+    expect(await editorText(page)).toBe('  one\n  two');
+    await page.keyboard.press('Shift+Tab');
+    expect(await editorText(page)).toBe('one\ntwo');
+  });
+
+  test('a new line inside a Python block is indented by two spaces', async ({ page, server }) => {
+    await joinAs(page, server, 'ann', roomName('auto-indent'));
+    await page.getByLabel('Language').selectOption('Python');
+    await page.locator('.cm-content').click();
+    await page.keyboard.type('def f():');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('return 1');
+    expect(await editorText(page)).toBe('def f():\n  return 1');
+  });
+
   test('the corner of the editor shows the line and column of the cursor', async ({ page, server }) => {
     await joinAs(page, server, 'ann', roomName('cursor'));
     await page.locator('.cm-content').click();

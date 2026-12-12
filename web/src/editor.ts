@@ -2,10 +2,11 @@ import { cpp } from '@codemirror/lang-cpp';
 import { java } from '@codemirror/lang-java';
 import { javascript } from '@codemirror/lang-javascript';
 import { python } from '@codemirror/lang-python';
-import { StreamLanguage } from '@codemirror/language';
+import { indentLess, indentMore } from '@codemirror/commands';
+import { indentUnit, StreamLanguage } from '@codemirror/language';
 import { scheme } from '@codemirror/legacy-modes/mode/scheme';
-import { Compartment, type Extension } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
+import { Compartment, EditorSelection, EditorState, type Extension } from '@codemirror/state';
+import { EditorView, keymap as keymapFacet, type Command } from '@codemirror/view';
 import { emacs } from '@replit/codemirror-emacs';
 import { vim } from '@replit/codemirror-vim';
 import { basicSetup } from 'codemirror';
@@ -29,6 +30,33 @@ const KEYMAPS: Record<Keymap, () => Extension> = {
   Emacs: () => emacs(),
   Vim: () => vim(),
 };
+
+/** Indentation: two spaces, for Tab, auto-indent and existing tab characters alike. */
+export const INDENT = '  ';
+
+/** Tab inserts spaces up to the next indent stop; with a selection, it indents the lines. */
+const insertIndent: Command = (view) => {
+  if (view.state.selection.ranges.some((range) => !range.empty)) return indentMore(view);
+  view.dispatch(
+    view.state.changeByRange((range) => {
+      const column = range.head - view.state.doc.lineAt(range.head).from;
+      const spaces = ' '.repeat(INDENT.length - (column % INDENT.length));
+      return {
+        changes: { from: range.head, insert: spaces },
+        range: EditorSelection.cursor(range.head + spaces.length),
+      };
+    }),
+    { scrollIntoView: true, userEvent: 'input' },
+  );
+  return true;
+};
+
+const indentation: Extension = [
+  indentUnit.of(INDENT),
+  EditorState.tabSize.of(INDENT.length),
+  // Escape then Tab still moves focus out of the editor (CodeMirror's tab focus mode).
+  keymapFacet.of([{ key: 'Tab', run: insertIndent, shift: indentLess }]),
+];
 
 export interface CodeEditor {
   view: EditorView;
@@ -58,6 +86,7 @@ export function createEditor(
       // Vim and Emacs bindings must come before the default keymaps.
       keys.of(KEYMAPS[keymap]()),
       basicSetup,
+      indentation,
       editorTheme,
       language.of(LANGUAGES[DEFAULT_LANGUAGE]()),
       yCollab(collab.text, collab.awareness, { undoManager: new Y.UndoManager(collab.text) }),
