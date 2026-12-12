@@ -11,7 +11,7 @@ mkdir -p "$out/release"
 cp server/target/pad.jar "$out/release/"
 
 # Only the modules pad needs: a quarter of the size of a full JDK, and the
-# server's own Java is too old.
+# server needs no Java of its own.
 "$JAVA_HOME/bin/jlink" --add-modules java.base,java.desktop,java.sql,jdk.unsupported \
   --strip-debug --no-man-pages --no-header-files --compress zip-6 --output "$out/release/runtime"
 

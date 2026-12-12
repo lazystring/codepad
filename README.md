@@ -107,7 +107,7 @@ upgrades. Pages served over HTTPS connect with `wss://` automatically.
 Every push to `master` that passes CI goes live at
 https://pad.lazystring.dev. The `deploy` job sends the jar the end-to-end
 tests ran against, with a trimmed Java 21, to a small server that also runs
-mail and other sites. There, systemd runs pad on localhost, behind nginx.
+other sites. There, systemd runs pad on localhost, behind nginx.
 
 If a new release does not answer `/health` within a minute, the server goes
 back to the previous one and the job fails. The last three releases are kept.
@@ -132,8 +132,8 @@ Setting up a server, once:
    changes.
 
    ```sh
-   rsync -r deploy/server/ chrome@lazystring.xyz:pad-setup/
-   ssh -t chrome@lazystring.xyz sudo bash pad-setup/setup.sh
+   rsync -r deploy/server/ root@174.138.91.105:pad-setup/
+   ssh root@174.138.91.105 bash pad-setup/setup.sh
    ```
 
 `receive.sh`, `pad.service` and `pad.nginx` are installed by the script, not

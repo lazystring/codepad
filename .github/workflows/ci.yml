@@ -123,8 +123,8 @@ jobs:
         run: |
           install -d -m 700 ~/.ssh
           (umask 077; printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy_key)
-          echo 'lazystring.xyz ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKrDTZsd6XkvZEZErKlUlHDvUHsYqZSV8PRnH3fZ8n81' > ~/.ssh/known_hosts
+          echo '174.138.91.105 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIB/GNsN8X1taTJqMKuGAenfBIw4ZC6lW6oK7WQzM3JVX' > ~/.ssh/known_hosts
           ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes \
-            pad-deploy@lazystring.xyz "$GITHUB_SHA" < deploy/build/pad.tar.gz
+            pad-deploy@174.138.91.105 "$GITHUB_SHA" < deploy/build/pad.tar.gz
       - name: Check the live site
         run: test "$(curl -fsS -m 10 --retry 3 https://pad.lazystring.dev/health)" = ok
