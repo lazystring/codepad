@@ -119,8 +119,8 @@ var Codeform = function(codestream) {
 	};
 
 	Codeform.prototype.clearCodenameError = function() {
-		codegroup_form.className = codegroup_form.className.replace(/\bhas-error\b/, " ");
-		codegroup_form.className = codegroup_form.className.replace(/\bhas-feedback\b/, " ");
+		codename_form.className = codename_form.className.replace(/\bhas-error\b/, " ");
+		codename_form.className = codename_form.className.replace(/\bhas-feedback\b/, " ");
 		codename_info.innerHTML = "&nbsp;";
 	};
 
