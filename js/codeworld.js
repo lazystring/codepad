@@ -11,6 +11,7 @@ var Codeworld = function(codestream) {
 	var codegroup_name;
 	var codegroup = new Set();
 	var activeTimers = new Map();
+	var coderTags = new Map();	// codename -> its tag element in the coder list
 	var codestream = codestream;
 	var codepad = new Codepad("c_cpp", "emacs");
 	var codechat = new Codechat(codestream);
@@ -80,13 +81,13 @@ var Codeworld = function(codestream) {
     		clearTimeout(currentTimer);
     		codepad.removeCodingMarker(data.codename);
     	} else {
-    		document.getElementById(data.codename).style.backgroundColor = "#80e5ff";
+    		setTagColor(data.codename, "#80e5ff");
     	}
 
     	codepad.setCodingMarker(data.codename, delta.end.row);
 
     	activeTimers.set(data.codename, setTimeout(function() {
-    		document.getElementById(data.codename).style.backgroundColor = "";
+    		setTagColor(data.codename, "");
     		activeTimers.delete(data.codename);
     		codepad.removeCodingMarker(data.codename);
     	}, 500));
@@ -110,6 +111,7 @@ var Codeworld = function(codestream) {
 		activeTimers.clear();
 		codegroup.clear();
 		coder_list.innerHTML = "";
+		coderTags.clear();
 		codestream.applyingRemote = true;
 		try {
 			codepad.clear();
@@ -119,13 +121,29 @@ var Codeworld = function(codestream) {
 	};
 
 	Codeworld.prototype.addToCoderList = function(codename) {
-		coder_list.innerHTML += "<span id='" + sanitize(codename) + 
-			"' class='well well-sm codetag'>" + sanitize(codename) + "</span> ";
+		if (coderTags.has(codename)) return;
+		var tag = document.createElement("span");
+		tag.className = "well well-sm codetag";
+		tag.textContent = codename;
+		coder_list.appendChild(tag);
+		coder_list.appendChild(document.createTextNode(" "));
+		coderTags.set(codename, tag);
 	};
 
 	Codeworld.prototype.removeFromCoderList = function(codename) {
-		coder_list.removeChild(document.getElementById(codename));
+		var tag = coderTags.get(codename);
+		if (!tag) return;
+		if (tag.nextSibling) coder_list.removeChild(tag.nextSibling);
+		coder_list.removeChild(tag);
+		coderTags.delete(codename);
 	};
+
+	/********* Private Methods *********/
+
+	function setTagColor(codename, color) {
+		var tag = coderTags.get(codename);
+		if (tag) tag.style.backgroundColor = color;
+	}
 
 	Codeworld.prototype.setCodename = function(name) {
 		codename = name; 
