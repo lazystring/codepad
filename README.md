@@ -1,54 +1,91 @@
-<img src="http://codepad.us/images/note-icon.png" align="right" width="15%"/>
+<img src="web/public/images/note-icon.png" align="right" width="15%"/>
 
 # Codepad
 
-## Getting started
+A simple online tool for programming together. Coders join a *code-group*
+under a *code-name*, then share one editor and a chat in real time. Codepad
+is meant for teaching, learning, pair programming and interviews.
 
-The codepad server app (aka codeserver) is written in Clojure, so you will need to install a dependency management tool called Leiningen. This will also be used to compile the app. Start by downloading this [script](https://raw.githubusercontent.com/technomancy/leiningen/stable/bin/lein) (just right-click and save into your downloads directory).
+- **Editor:** CodeMirror 6 with C/C++, Java, Python, JavaScript and Scheme
+  highlighting, and Standard, Emacs or Vim keys.
+- **Sync:** the code is a [Yjs](https://yjs.dev) CRDT, so edits from
+  everyone merge cleanly, even when people type at the same time. You can see
+  where the other coders' cursors are.
+- **Groups:** up to 16 coders. A group lasts while anyone is in it.
 
-Once downloaded, copy the script into `~/bin`. Create this directory if it doesn't exist.
+## How it fits together
+
 ```
-cp ~/Downloads/lein ~/bin
-```
-
-Add this directory to your PATH environment variable by adding the following line to `~/.bashrc`:
-```
-export PATH=$PATH:~/bin
-```
-
-Make the script executable.
-```
-chmod a+x ~/bin/lein
-```
-
-Run `lein` and it will download the self-install package.
-
-## Running the codeserver locally
-
-Codepad's front-end application just consists of a single HTML file and some JavaScript. I know, not very exciting. So, just open `index.html` in your favorite browser. If you want, you could also run a local server to serve the files. Read more [here](https://developer.mozilla.org/en-US/docs/Learn/Common_questions/set_up_a_local_testing_server#Local_files_versus_remote_files).
-
-Once you have Codepad in your browser, you'll need some kind of application (known as the codeserver) on the back-end which can handle the various requests that Codepad makes. For example, each time you type a character, Codepad sends a message to the codeserver to notify all other coders of the character that was typed.
-
-By default, the Codepad page sends messages to the codeserver instance I have running at `codeserver.us`. Because of me being a noob when I wrote this, you'll have to change the string `server_name` in `js/main.js` to `'localhost'`. Make sure to change it back.
-
-To start running the codeserver:
-```
-cd codeserver/
-run lein
+web/     TypeScript frontend, built with Vite  ──┐
+                                                  │ WebSocket /web-socket (JSON)
+server/  Clojure server (http-kit)  ◄────────────┘ also serves the built frontend
 ```
 
-If this is your first time running it, you'll see a few packages being retrieved and then it will just hang. This is good! It means its working!
+The server never interprets edits. It numbers each Yjs update, relays it to
+the rest of the group in order, and keeps a log so that late joiners can
+rebuild the document. When a log passes 200 updates, a client is asked for a
+snapshot that replaces it. Groups exist only in memory. If the server
+restarts, clients reconnect and restore the code from their own copies.
 
-## Build instructions for deployment:
-If you're not developing features for the codeserver, don't worry about this.
+The message types are defined in `web/src/protocol.ts` and handled in
+`server/src/codepad/groups.clj`.
 
-In the `codeserver` directory run:
+## Requirements
 
-`lein compile`
+- Java 21 or newer
+- [Clojure CLI](https://clojure.org/guides/install_clojure)
+- Node.js 22 or newer
 
-`lein uberjar`
+## Running it locally
 
-which will produce a standalone jar file for the server application.
+In one terminal, start the server on port 8081:
 
-[logo]: http://codepad.us/images/note-icon.png "Logo Title Text 2"
+```sh
+cd server
+clojure -M:run
+```
 
+In another, start the frontend dev server, which reloads as you edit:
+
+```sh
+cd web
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. The dev server forwards `/web-socket` to the
+Clojure server. To try collaboration, open a second window and join the same
+group under a different name.
+
+## Tests
+
+| What | Where | Command |
+|---|---|---|
+| Server: protocol, group logic, HTTP and WebSocket | `server/test` | `clojure -X:test` |
+| Frontend: connection, sync, chat, join form | `web/test` | `npm test` |
+| End to end: browsers against the real server | `web/e2e` | `npm run test:e2e` |
+
+`npm run typecheck` checks the TypeScript. The end-to-end tests build the
+frontend, start the Clojure server themselves, and need Playwright's
+Chromium (`npx playwright install chromium`). GitHub Actions runs all of
+these on every push and pull request.
+
+## Building and deploying
+
+```sh
+cd web && npm ci && npm run build      # writes web/dist
+cd ../server && clojure -T:build uber  # writes server/target/codepad.jar, including web/dist
+java -jar target/codepad.jar
+```
+
+The jar serves the frontend and the WebSocket on one port. Settings come from
+the environment:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PORT` | `8081` | Port to listen on |
+| `STATIC_DIR` | the frontend inside the jar | Serve the frontend from this directory instead |
+
+Put it behind a reverse proxy that terminates TLS and forwards WebSocket
+upgrades. Pages served over HTTPS connect with `wss://` automatically.
+`/health` answers `ok` for health checks.

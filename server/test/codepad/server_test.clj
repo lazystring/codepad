@@ -142,10 +142,15 @@
             :cache-control "public, max-age=31536000, immutable"}
            (select-keys (http-get "/assets/app-1a2b.js") [:status :content-type :cache-control])))))
 
+(deftest an-extensionless-path-serves-the-html-page-of-that-name-so-old-about-links-work
+  (spit (io/file *static-dir* "about.html") "<h1>about</h1>")
+  (is (= {:status 200 :body "<h1>about</h1>"} (select-keys (http-get "/about") [:status :body]))))
+
 (deftest missing-files-and-paths-outside-the-static-directory-are-404
   (spit (io/file (.getParentFile *static-dir*) "secret.txt") "do not serve")
   (is (= 404 (:status (http-get "/missing.js"))))
   (is (= 404 (:status (http-get "/assets/"))) "a directory with no index.html")
+  (is (= 404 (:status (http-get "/assets"))) "a directory, not assets.html")
   (is (= 404 (:status (http-get "/../secret.txt"))))
   (is (= 404 (:status (http-get "/assets/../../secret.txt"))))
   (is (= 404 (:status (http-get "/%2e%2e/secret.txt")))))

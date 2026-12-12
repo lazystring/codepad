@@ -23,9 +23,13 @@
   {:status 404 :headers {"Content-Type" "text/plain"} :body "Not found"})
 
 (defn- relative-path
-  "The request path relative to the static root, or nil if it is unsafe."
+  "The request path relative to the static root, or nil if it is unsafe.
+  An extensionless path means the .html page, so /about serves about.html."
   [uri]
-  (let [path (cond-> uri (str/ends-with? uri "/") (str "index.html"))
+  (let [path (cond
+               (str/ends-with? uri "/") (str uri "index.html")
+               (not (re-find #"\.[^./]+$" uri)) (str uri ".html")
+               :else uri)
         segments (remove str/blank? (str/split path #"/"))]
     (when (and (seq segments)
                (not-any? #{"." ".."} segments)
