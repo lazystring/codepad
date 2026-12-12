@@ -5,7 +5,6 @@ import { python } from '@codemirror/lang-python';
 import { StreamLanguage } from '@codemirror/language';
 import { scheme } from '@codemirror/legacy-modes/mode/scheme';
 import { Compartment, type Extension } from '@codemirror/state';
-import { oneDark } from '@codemirror/theme-one-dark';
 import { EditorView } from '@codemirror/view';
 import { emacs } from '@replit/codemirror-emacs';
 import { vim } from '@replit/codemirror-vim';
@@ -13,6 +12,7 @@ import { basicSetup } from 'codemirror';
 import { yCollab } from 'y-codemirror.next';
 import * as Y from 'yjs';
 import type { Collab } from './collab';
+import { editorTheme } from './editor-theme';
 import { DEFAULT_LANGUAGE, type Keymap, type Language } from './languages';
 
 const LANGUAGES: Record<Language, () => Extension> = {
@@ -37,7 +37,17 @@ export interface CodeEditor {
 }
 
 /** A CodeMirror editor bound to the group's shared text, showing other coders' cursors. */
-export function createEditor(parent: HTMLElement, collab: Collab, keymap: Keymap): CodeEditor {
+export interface Cursor {
+  line: number;
+  column: number;
+}
+
+export function createEditor(
+  parent: HTMLElement,
+  collab: Collab,
+  keymap: Keymap,
+  onCursor: (cursor: Cursor) => void = () => {},
+): CodeEditor {
   const language = new Compartment();
   const keys = new Compartment();
   const view = new EditorView({
@@ -48,10 +58,15 @@ export function createEditor(parent: HTMLElement, collab: Collab, keymap: Keymap
       // Vim and Emacs bindings must come before the default keymaps.
       keys.of(KEYMAPS[keymap]()),
       basicSetup,
-      oneDark,
+      editorTheme,
       language.of(LANGUAGES[DEFAULT_LANGUAGE]()),
       yCollab(collab.text, collab.awareness, { undoManager: new Y.UndoManager(collab.text) }),
-      EditorView.theme({ '&': { height: '100%' }, '.cm-scroller': { fontFamily: 'var(--code-font)' } }),
+      EditorView.updateListener.of((update) => {
+        if (!update.selectionSet && !update.docChanged) return;
+        const head = update.state.selection.main.head;
+        const line = update.state.doc.lineAt(head);
+        onCursor({ line: line.number, column: head - line.from + 1 });
+      }),
       EditorView.contentAttributes.of({ 'aria-label': 'Code' }),
     ],
   });

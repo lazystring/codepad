@@ -48,7 +48,7 @@ export class CodepadServer {
 }
 
 export const test = base.extend<{ restartableServer: CodepadServer }, { server: CodepadServer }>({
-  // One server per worker; tests keep apart by using their own group names.
+  // One server per worker; tests keep apart by using their own room names.
   server: [
     async ({}, use) => {
       const server = new CodepadServer();
@@ -69,13 +69,13 @@ export const test = base.extend<{ restartableServer: CodepadServer }, { server: 
 
 export { expect };
 
-/** Opens codepad in a new page and joins group as name. */
-export async function joinAs(page: Page, server: CodepadServer, name: string, group: string): Promise<void> {
+/** Opens codepad in a new page and joins room as name. */
+export async function joinAs(page: Page, server: CodepadServer, name: string, room: string): Promise<void> {
   await page.goto(server.url);
-  await page.getByLabel('Code-group').fill(group);
-  await page.getByLabel('Code-name').fill(name);
-  await page.getByRole('button', { name: /create group|join group/i }).click();
-  await expect(page.getByRole('heading', { name: group })).toBeVisible();
+  await page.getByLabel('Room', { exact: true }).fill(room);
+  await page.getByLabel('Your name').fill(name);
+  await page.getByRole('button', { name: /create room|join room/i }).click();
+  await expect(page.getByRole('heading', { name: room })).toBeVisible();
   await expect(page.locator('.cm-content')).toBeVisible();
 }
 
@@ -92,7 +92,7 @@ export function editorText(page: Page): Promise<string> {
   );
 }
 
-/** A group name unique to this test, so tests sharing a server never meet. */
-export function groupName(title: string): string {
+/** A room name unique to this test, so tests sharing a server never meet. */
+export function roomName(title: string): string {
   return `${title.replace(/\W+/g, '-').slice(0, 15)}-${Math.random().toString(36).slice(2, 8)}`;
 }

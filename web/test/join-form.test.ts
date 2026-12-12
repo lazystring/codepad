@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { GROUP_LOOKUP_DELAY_MS, JoinForm } from '../src/join-form';
+import { JoinForm, ROOM_LOOKUP_DELAY_MS } from '../src/join-form';
 import { FakeConnection } from './fakes';
 
 let connection: FakeConnection;
@@ -8,29 +8,35 @@ let joinForm: JoinForm;
 let submitted: Array<[string, string]>;
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 
-beforeEach(() => {
+function mount(initialRoom = 'quiet-otter-42') {
   document.body.innerHTML = `
     <form id="form">
-      <input id="group"><p id="group-hint"></p>
+      <input id="room"><p id="room-hint"></p>
       <input id="name"><p id="name-hint"></p>
-      <button id="button" type="submit">Create group</button>
+      <button id="button" type="submit">Create room</button>
       <p id="status"></p>
     </form>`;
   connection = new FakeConnection();
   submitted = [];
   joinForm = new JoinForm(
     {
-      form: $('#form'), group: $('#group'), groupHint: $('#group-hint'), name: $('#name'),
+      form: $('#form'), room: $('#room'), roomHint: $('#room-hint'), name: $('#name'),
       nameHint: $('#name-hint'), button: $('#button'), serverStatus: $('#status'),
     },
     connection,
-    (name, group) => submitted.push([name, group]),
+    (name, room) => submitted.push([name, room]),
+    initialRoom,
   );
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  mount();
 });
 
 afterEach(() => vi.useRealTimers());
 
-function fill(id: 'group' | 'name', value: string) {
+function fill(id: 'room' | 'name', value: string) {
   const input = $<HTMLInputElement>(`#${id}`);
   input.value = value;
   input.dispatchEvent(new Event('input'));
@@ -38,20 +44,47 @@ function fill(id: 'group' | 'name', value: string) {
 
 const button = () => $<HTMLButtonElement>('#button');
 
+describe('initial values', () => {
+  test('the room field starts with the given room name', () => {
+    mount('cs101');
+    expect($<HTMLInputElement>('#room').value).toBe('cs101');
+  });
+
+  test('the name field starts empty on a first visit, and focus goes to it', () => {
+    joinForm.focus();
+    expect($<HTMLInputElement>('#name').value).toBe('');
+    expect(document.activeElement).toBe($('#name'));
+  });
+
+  test('the name used to join last time is filled in, and focus goes to the button', () => {
+    connection.setStatus('open');
+    fill('name', ' Ada ');
+    $<HTMLFormElement>('#form').requestSubmit();
+
+    mount();
+    connection.setStatus('open');
+    joinForm.focus();
+    expect($<HTMLInputElement>('#name').value).toBe('Ada');
+    expect(document.activeElement).toBe(button());
+  });
+});
+
 describe('the join button', () => {
   test('is enabled only when connected and both fields are filled in', () => {
-    fill('group', 'cs101');
     fill('name', 'ann');
     expect(button().disabled).toBe(true);
     connection.setStatus('open');
     expect(button().disabled).toBe(false);
     fill('name', '   ');
     expect(button().disabled).toBe(true);
+    fill('name', 'ann');
+    fill('room', '');
+    expect(button().disabled).toBe(true);
   });
 
-  test('submitting passes the trimmed name and group and disables the button until the server answers', () => {
+  test('submitting passes the trimmed name and room and disables the button until the server answers', () => {
     connection.setStatus('open');
-    fill('group', ' cs101 ');
+    fill('room', ' cs101 ');
     fill('name', ' ann ');
     $<HTMLFormElement>('#form').requestSubmit();
     expect(submitted).toEqual([['ann', 'cs101']]);
@@ -59,7 +92,7 @@ describe('the join button', () => {
   });
 
   test('fields are limited to 24 characters', () => {
-    expect($<HTMLInputElement>('#group').maxLength).toBe(24);
+    expect($<HTMLInputElement>('#room').maxLength).toBe(24);
     expect($<HTMLInputElement>('#name').maxLength).toBe(24);
   });
 });
@@ -67,13 +100,12 @@ describe('the join button', () => {
 describe('join errors', () => {
   test('"name taken" is shown on the name field, and clears when the name is edited', () => {
     connection.setStatus('open');
-    fill('group', 'cs101');
     fill('name', 'ann');
     joinForm.showJoinError('name-taken');
 
     expect($('#name').getAttribute('aria-invalid')).toBe('true');
-    expect($('#name-hint').textContent).toBe('That code-name is taken in this group.');
-    expect($('#group').hasAttribute('aria-invalid')).toBe(false);
+    expect($('#name-hint').textContent).toBe('Someone in this room already has that name.');
+    expect($('#room').hasAttribute('aria-invalid')).toBe(false);
     expect(button().disabled).toBe(true);
 
     fill('name', 'ann2');
@@ -82,55 +114,70 @@ describe('join errors', () => {
     expect(button().disabled).toBe(false);
   });
 
-  test('"group full" is shown on the group field, and editing the name does not clear it', () => {
+  test('"room full" is shown on the room field, and editing the name does not clear it', () => {
     connection.setStatus('open');
-    fill('group', 'busy');
+    fill('room', 'busy');
     fill('name', 'ann');
     joinForm.showJoinError('group-full');
     fill('name', 'bob');
-    expect($('#group').getAttribute('aria-invalid')).toBe('true');
-    expect($('#group-hint').textContent).toBe('This group is full (16 coders).');
+    expect($('#room').getAttribute('aria-invalid')).toBe('true');
+    expect($('#room-hint').textContent).toBe('This room is full (16 people).');
   });
 });
 
-describe('looking up the group', () => {
-  test('one lookup is sent 300 ms after the last keystroke in the group field', () => {
+describe('looking up the room', () => {
+  test('the prefilled room is looked up as soon as the connection opens', () => {
+    connection.setStatus('open');
+    expect(connection.sentOfType('group-info')).toEqual([{ type: 'group-info', group: 'quiet-otter-42' }]);
+  });
+
+  test('one lookup is sent 300 ms after the last keystroke in the room field', () => {
+    connection.setStatus('open');
     vi.useFakeTimers();
-    connection.setStatus('open');
     for (const value of ['c', 'cs', 'cs1']) {
-      fill('group', value);
-      vi.advanceTimersByTime(GROUP_LOOKUP_DELAY_MS - 1);
+      fill('room', value);
+      vi.advanceTimersByTime(ROOM_LOOKUP_DELAY_MS - 1);
     }
-    expect(connection.sentOfType('group-info')).toEqual([]);
+    expect(connection.sentOfType('group-info').map((m) => m.group)).toEqual(['quiet-otter-42']);
     vi.advanceTimersByTime(1);
-    expect(connection.sentOfType('group-info')).toEqual([{ type: 'group-info', group: 'cs1' }]);
+    expect(connection.sentOfType('group-info').map((m) => m.group)).toEqual(['quiet-otter-42', 'cs1']);
   });
 
-  test('an existing group changes the button to "Join group" and shows how many coders are in it', () => {
+  test('a room with people in it changes the button to "Join room" and says how many are there', () => {
     connection.setStatus('open');
-    fill('group', 'cs101');
+    fill('room', 'cs101');
+    connection.receive({ type: 'group-info', group: 'cs101', members: 1 });
+    expect(button().textContent).toBe('Join room');
+    expect($('#room-hint').textContent).toBe('1 person here now.');
     connection.receive({ type: 'group-info', group: 'cs101', members: 3 });
-    expect(button().textContent).toBe('Join group');
-    expect($('#group-hint').textContent).toBe('3 coders in this group.');
+    expect($('#room-hint').textContent).toBe('3 people here now.');
   });
 
-  test('an answer about a group name typed earlier is ignored', () => {
+  test('an empty room keeps the button as "Create room" with no hint', () => {
     connection.setStatus('open');
-    fill('group', 'cs101');
-    fill('group', 'cs102');
+    connection.receive({ type: 'group-info', group: 'quiet-otter-42', members: 0 });
+    expect(button().textContent).toBe('Create room');
+    expect($('#room-hint').textContent).toBe('');
+  });
+
+  test('an answer about a room name typed earlier is ignored', () => {
+    connection.setStatus('open');
+    fill('room', 'cs101');
+    fill('room', 'cs102');
     connection.receive({ type: 'group-info', group: 'cs101', members: 3 });
-    expect(button().textContent).toBe('Create group');
+    expect(button().textContent).toBe('Create room');
   });
 });
 
 describe('server status', () => {
-  test('shows connecting, then the numbers online, then retrying after a drop', () => {
+  test('shows connecting, then how many people are coding, then retrying after a drop', () => {
+    const status = $('#status');
     connection.setStatus('connecting');
-    expect($('#status').textContent).toBe('Connecting to the server…');
+    expect([status.dataset.status, status.textContent]).toEqual(['connecting', 'Connecting…']);
     connection.setStatus('open');
     connection.receive({ type: 'pong', groups: 1, coders: 2 });
-    expect($('#status').textContent).toBe('Connected. 1 group and 2 coders online.');
+    expect([status.dataset.status, status.textContent]).toEqual(['open', 'Online · 2 people coding now']);
     connection.setStatus('closed');
-    expect($('#status').textContent).toBe('Cannot reach the server. Retrying…');
+    expect([status.dataset.status, status.textContent]).toEqual(['closed', 'Offline · retrying…']);
   });
 });

@@ -3,6 +3,8 @@ import { Chat } from './chat';
 import { Collab } from './collab';
 import { Connection } from './connection';
 import { JoinForm } from './join-form';
+import { randomRoomName, roomFromUrl } from './room-name';
+import { initTheme } from './theme';
 import { Workspace } from './workspace';
 
 function element<T extends HTMLElement>(id: string): T {
@@ -17,9 +19,12 @@ function serverUrl(): string {
   return `${scheme}://${location.host}/web-socket`;
 }
 
+initTheme(element('theme-toggle'));
+
 const connection = new Connection(serverUrl());
 const collab = new Collab(connection);
 let ownName = '';
+let workspace: Workspace;
 
 const chat = new Chat(
   {
@@ -30,16 +35,24 @@ const chat = new Chat(
   },
   connection,
   () => ownName,
+  () => workspace.messageArrived(),
 );
 
-const workspace = new Workspace(
+workspace = new Workspace(
   {
     root: element('workspace'),
-    title: element('group-title'),
-    coders: element('coder-list'),
+    roomBar: element('room-bar'),
+    roomTitle: element('room-title'),
     connection: element('connection-status'),
+    people: element('people'),
+    invite: element('invite-button'),
+    chatToggle: element('chat-toggle'),
+    unread: element('unread-count'),
+    chatClose: element('chat-close'),
+    chatInput: element('chat-input'),
     language: element('language-select'),
     keymap: element('keymap-select'),
+    cursor: element('cursor-position'),
     clear: element('clear-button'),
     editor: element('editor'),
   },
@@ -48,48 +61,52 @@ const workspace = new Workspace(
   chat,
 );
 
+const invitedRoom = roomFromUrl(location.href);
 const joinForm = new JoinForm(
   {
     form: element('join-form'),
-    group: element('group-input'),
-    groupHint: element('group-hint'),
+    room: element('room-input'),
+    roomHint: element('room-hint'),
     name: element('name-input'),
     nameHint: element('name-hint'),
     button: element('join-button'),
     serverStatus: element('server-status'),
   },
   connection,
-  (name, group) => connection.join(name, group, collab.clientId),
+  (name, room) => connection.join(name, room, collab.clientId),
+  invitedRoom ?? randomRoomName(),
 );
+joinForm.focus();
 
-let inGroup = false;
+let inRoom = false;
 let connectionLost = false;
 connection.on('joined', ({ name, group }) => {
-  if (inGroup) {
+  if (inRoom) {
     if (connectionLost) chat.notice('Reconnected.');
     connectionLost = false;
     return;
   }
-  inGroup = true;
+  inRoom = true;
   ownName = name;
   joinForm.joined();
-  element('join').hidden = true;
+  element('home').hidden = true;
+  element('site-footer').hidden = true;
   void workspace.show(name, group);
 });
 
 connection.on('join-error', ({ reason }) => {
   connection.forgetSession();
-  if (inGroup) {
+  if (inRoom) {
     // Rejoining after a reconnect was refused, for example because the
     // server still holds our old connection under the same name.
-    chat.notice('Could not rejoin the group. Reload the page to join again.');
+    chat.notice('Could not rejoin the room. Reload the page to join again.');
     return;
   }
   joinForm.showJoinError(reason);
 });
 
 connection.onStatus((status) => {
-  if (inGroup && status === 'closed' && !connectionLost) {
+  if (inRoom && status === 'closed' && !connectionLost) {
     connectionLost = true;
     chat.notice('Connection lost. Reconnecting…');
   }

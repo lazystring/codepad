@@ -1,3 +1,4 @@
+import { colorFor } from './colors';
 import type { Connection } from './connection';
 import { MAX_CHAT_LENGTH } from './protocol';
 
@@ -23,11 +24,14 @@ export class Chat {
     private readonly el: ChatElements,
     private readonly connection: Pick<Connection, 'on' | 'send'>,
     private readonly ownName: () => string,
+    /** Called when a message from someone else arrives. */
+    private readonly onIncoming: () => void = () => {},
   ) {
     el.input.maxLength = MAX_CHAT_LENGTH;
     connection.on('chat', ({ from, text }) => {
       this.setTyping(from, false);
       this.post(from, text, false);
+      this.onIncoming();
     });
     connection.on('typing', ({ from, typing }) => this.setTyping(from, typing));
     connection.on('member-joined', ({ name }) => this.notice(`${name} joined.`));
@@ -52,9 +56,14 @@ export class Chat {
   post(from: string, text: string, mine: boolean): void {
     const item = document.createElement('li');
     item.className = mine ? 'chat-message mine' : 'chat-message';
-    const name = document.createElement('strong');
-    name.textContent = from;
-    item.append(name, `: ${text}`);
+    const author = document.createElement('span');
+    author.className = 'author';
+    author.textContent = mine ? 'You' : from;
+    author.style.color = colorFor(from).color;
+    const body = document.createElement('p');
+    body.className = 'text';
+    body.textContent = text;
+    item.append(author, body);
     this.append(item);
   }
 

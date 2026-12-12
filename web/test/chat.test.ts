@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { Chat, TYPING_IDLE_MS } from '../src/chat';
+import { colorFor } from '../src/colors';
 import { FakeConnection } from './fakes';
 
 let connection: FakeConnection;
@@ -8,6 +9,7 @@ let log: HTMLOListElement;
 let typing: HTMLElement;
 let form: HTMLFormElement;
 let input: HTMLTextAreaElement;
+let incoming: number;
 
 beforeEach(() => {
   document.body.innerHTML = `
@@ -18,7 +20,8 @@ beforeEach(() => {
   form = document.querySelector('#form')!;
   input = document.querySelector('#input')!;
   connection = new FakeConnection();
-  new Chat({ log, typing, form, input }, connection, () => 'me');
+  incoming = 0;
+  new Chat({ log, typing, form, input }, connection, () => 'me', () => incoming++);
 });
 
 afterEach(() => vi.useRealTimers());
@@ -32,9 +35,20 @@ function typeAndPress(text: string, key = 'Enter', shiftKey = false) {
 describe('showing messages', () => {
   test('a message whose sender name and text contain markup is shown as plain text', () => {
     connection.receive({ type: 'chat', from: `x' onmouseover='alert(1)`, text: '<img src=x onerror=alert(2)>' });
-    expect(log.textContent).toBe(`x' onmouseover='alert(1): <img src=x onerror=alert(2)>`);
+    expect(log.querySelector('.author')?.textContent).toBe(`x' onmouseover='alert(1)`);
+    expect(log.querySelector('.text')?.textContent).toBe('<img src=x onerror=alert(2)>');
     expect(log.querySelector('img')).toBeNull();
     expect(log.querySelector('[onmouseover]')).toBeNull();
+  });
+
+  test("a message from someone else shows their name in their colour and is reported as incoming", () => {
+    connection.receive({ type: 'chat', from: 'ann', text: 'hi' });
+    const author = log.querySelector<HTMLElement>('.chat-message:not(.mine) .author')!;
+    expect(author.textContent).toBe('ann');
+    const expected = document.createElement('span');
+    expected.style.color = colorFor('ann').color;
+    expect(author.style.color).toBe(expected.style.color);
+    expect(incoming).toBe(1);
   });
 
   test('joins and departures appear as notices', () => {
@@ -48,7 +62,10 @@ describe('sending messages', () => {
   test('Enter sends the trimmed message, shows it as mine and clears the box', () => {
     typeAndPress('  hello there  ');
     expect(connection.sentOfType('chat')).toEqual([{ type: 'chat', text: 'hello there' }]);
-    expect(log.querySelector('.chat-message.mine')?.textContent).toBe('me: hello there');
+    expect(incoming).toBe(0);
+    const mine = log.querySelector('.chat-message.mine')!;
+    expect(mine.querySelector('.author')?.textContent).toBe('You');
+    expect(mine.querySelector('.text')?.textContent).toBe('hello there');
     expect(input.value).toBe('');
   });
 
