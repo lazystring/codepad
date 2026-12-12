@@ -1,0 +1,20 @@
+{:paths ["src" "resources"]
+
+ :deps {org.clojure/clojure {:mvn/version "1.12.8"}
+        org.clojure/data.json {:mvn/version "2.5.2"}
+        http-kit/http-kit {:mvn/version "2.9.0"}}
+
+ :aliases
+ {;; Start the server: clojure -M:run
+  :run {:main-opts ["-m" "codepad.main"]}
+
+  ;; Run the tests: clojure -X:test
+  :test {:extra-paths ["test"]
+         :extra-deps {io.github.cognitect-labs/test-runner
+                      {:git/tag "v0.5.1" :git/sha "dfb30dd"}}
+         :main-opts ["-m" "cognitect.test-runner"]
+         :exec-fn cognitect.test-runner.api/test}
+
+  ;; Build a standalone jar: clojure -T:build uber
+  :build {:deps {io.github.clojure/tools.build {:mvn/version "0.10.14"}}
+          :ns-default build}}}
