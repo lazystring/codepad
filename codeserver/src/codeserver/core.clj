@@ -173,13 +173,19 @@
         lang (data "lang")]
     (notify-group codegroup #(notify-lang-change codename lang %))))
 
+(def group-events
+  "Events that only make sense from a channel that has joined a group."
+  #{"code_delta" "chat_message" "typing_status" "lang_change"})
+
 (defn handle-event
   "Receives an event as a JSON string and sends to the corresponding handler."
   [event channel]
   (let [event-obj (json/read-str event)
         event-type (event-obj "event")
         event-data (event-obj "data")]
-    (cond (= event-type "join_group") (handle-join-group event-data channel)
+    (cond (and (group-events event-type) (nil? ((deref channel-map) channel)))
+          (println "ignoring" event-type "from a channel that has not joined a group")
+          (= event-type "join_group") (handle-join-group event-data channel)
           (= event-type "heartbeat") (send-heartbeat channel)
           (= event-type "code_delta") (handle-code-delta event-data channel)
           (= event-type "group_info") (handle-group-info-request event-data channel)
