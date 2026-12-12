@@ -13,6 +13,9 @@ codestream.onevent("heartbeat", codeform.updateServerInfo);
 codestream.connect();
 window.onload = codeform.validateInput;
 codestream.setErrorCallback(function() {
+	// While in a group, keep retrying in the background; we rejoin once the
+	// server is back.
+	if (joined) return;
 	codeworld.hide();
 	codeform.show();
 	codeform.serverError();
@@ -20,7 +23,18 @@ codestream.setErrorCallback(function() {
 
 codestream.onevent("join_group_response", handleJoinGroupResponse);
 
+var joined = false;
+
 function handleJoinGroupResponse(data) {
+	if (joined && data.status != "ok") {
+		// Rejoining after a reconnect failed; go back to the form.
+		joined = false;
+		codestream.setSession(null, null);
+		codeworld.hide();
+		codeform.show();
+		document.getElementById("codepad-footer").style.display = "block";
+	}
+
 	if (data.status == "codename_taken") {
 		codeform.displayCodenameError("codename taken");
 		codeform.disableSubmit();
@@ -33,7 +47,25 @@ function handleJoinGroupResponse(data) {
 	} else if (data.status == "codegroup_full") { 
 		codeform.displayCodegroupError("codegroup is full");
 		codeform.disableSubmit();
+	} else if (joined) {
+		// Reconnected. Groups are deleted when their last coder leaves, so if
+		// we are the only coder, the server has just recreated the group
+		// empty (for example after a restart): give it our copy of the code.
+		// Otherwise, the server's copy wins.
+		var editor = codeworld.getCodepad().getEditor();
+		var ours = editor.getValue();
+		codeworld.reset();
+		if (data.users.length == 1) {
+			editor.setValue(ours, 1);	// not remote, so this is sent to the server
+		} else {
+			codeworld.applyDeltas(data.deltas);
+		}
+		data.users.forEach(function(codename) {
+			codeworld.addCoder(codename);
+		});
 	} else {
+		joined = true;
+		codestream.setSession(codeform.getCodename(), codeform.getCodegroupName());
 		codeform.hide();
 		document.getElementById("codepad-footer").style.display="none";
 		codeworld.setCodename(codeform.getCodename());

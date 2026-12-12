@@ -68,8 +68,12 @@ var Codeworld = function(codestream) {
 
 	Codeworld.prototype.applyCodeDelta = function(data) {
 		var delta = data.delta;
-    	codestream.appliedDeltas = true;
-    	codepad.applyDeltas([delta]);
+    	codestream.applyingRemote = true;
+    	try {
+    		codepad.applyDeltas([delta]);
+    	} finally {
+    		codestream.applyingRemote = false;
+    	}
 
     	var currentTimer = activeTimers.get(data.codename);
     	if (currentTimer !=  null) {
@@ -89,10 +93,29 @@ var Codeworld = function(codestream) {
 	};
 
 	Codeworld.prototype.applyDeltas = function(deltas) {
-    	for (var i = 0; i < deltas.length; ++i) {
-    		codestream.appliedDeltas = true;	// Make sure the 'change' event doesn't get processed
-    		codepad.getEditor().getSession().getDocument().applyDeltas([deltas[i]]);
+    	codestream.applyingRemote = true;	// Make sure the 'change' events don't get sent
+    	try {
+    		codepad.applyDeltas(deltas);
+    	} finally {
+    		codestream.applyingRemote = false;
     	}
+	};
+
+	/* Forget local state before the server's copy is reapplied on a rejoin. */
+	Codeworld.prototype.reset = function() {
+		activeTimers.forEach(function(timer, name) {
+			clearTimeout(timer);
+			codepad.removeCodingMarker(name);
+		});
+		activeTimers.clear();
+		codegroup.clear();
+		coder_list.innerHTML = "";
+		codestream.applyingRemote = true;
+		try {
+			codepad.clear();
+		} finally {
+			codestream.applyingRemote = false;
+		}
 	};
 
 	Codeworld.prototype.addToCoderList = function(codename) {

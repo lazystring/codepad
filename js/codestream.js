@@ -10,6 +10,8 @@ var Codestream = function(address) {
    var address = address;
    var streaming = false;
    var missed_heartbeats = 0;
+   var heartbeat = null;
+   var session = null;  // {codename, codegroup} of the group we are in
    var callbacks = new Map();
    var onbeforeunload = this.disconnect; 
    var onopen = startStreaming;
@@ -31,7 +33,9 @@ var Codestream = function(address) {
 
    /********* Public Member Variables *********/
 
-   this.appliedDeltas = false;
+   // True while remote deltas are applied, so the editor's resulting
+   // 'change' events are not echoed back to the server.
+   this.applyingRemote = false;
 
    /********* Public Methods *********/
 
@@ -43,6 +47,12 @@ var Codestream = function(address) {
    };
 
    Codestream.prototype.connect = function() {
+      if (ws) {
+         // Drop the old socket so it can't deliver events or start timers.
+         ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null;
+         ws.close();
+      }
+      missed_heartbeats = 0;
       ws = new WebSocket(address);
       ws.onbeforeunload = onbeforeunload;
       ws.onopen = onopen;
@@ -70,6 +80,10 @@ var Codestream = function(address) {
       }));
    };
 
+   Codestream.prototype.setSession = function(codename, codegroup) {
+      session = codename ? {codename: codename, codegroup: codegroup} : null;
+   };
+
    Codestream.prototype.requestGroupInfo = function(codegroup) {
       ws.send(JSON.stringify({
          event: "group_info",
@@ -80,7 +94,7 @@ var Codestream = function(address) {
    };
 
    Codestream.prototype.notifyDelta = function(delta) {
-      if (!this.appliedDeltas) {
+      if (!this.applyingRemote) {
          ws.send(JSON.stringify({
             event: "code_delta",
             data: {
@@ -89,8 +103,6 @@ var Codestream = function(address) {
                delta: delta
             }
          }));
-      } else {
-         this.appliedDeltas = false;
       }
    };
 
@@ -119,14 +131,20 @@ var Codestream = function(address) {
     /********* Private Methods *********/
 
    function startStreaming() {
+      // Rejoin our group after a reconnect.
+      if (session) self.requestToJoinGroup(session.codename, session.codegroup);
+
+      // One heartbeat timer for the life of the page, however many reconnects.
+      if (heartbeat != null) return;
       heartbeat = setInterval(function() {
          try {
             missed_heartbeats++;
             if (missed_heartbeats >= 5) {
                streaming = false;
-               self.connect();
+               self.connect();  // resets missed_heartbeats
+               return;
             }
-            ws.send(heartbeat_msg);
+            if (ws.readyState === WebSocket.OPEN) ws.send(heartbeat_msg);
          } catch(e) {
             clearInterval(heartbeat);
             heartbeat = null;
